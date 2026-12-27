@@ -91,7 +91,13 @@ flowchart LR
     next -->|"REST, admin key"| api
 ```
 
-There is no login, so the Next.js server must also check the `Origin` header on every request that changes something. Otherwise another website open in the same browser could send orders.
+There is no login, so the Next.js server refuses other websites itself:
+
+- **Changes** are accepted only from the dashboard's own pages, by the `Origin` header. Otherwise another website open in the same browser could send orders.
+- **The address** it is opened under must be an IP address, `localhost`, or a name from `DASHBOARD_HOSTS`. Otherwise a website could point its own domain at this computer, and then count as the dashboard itself.
+- **Other pages cannot show it in a frame**, so clicks cannot be tricked out of it.
+
+How the dashboard is built is described in its [README](../../frontend/README.md).
 
 ## 3. Market data flow
 
@@ -289,9 +295,9 @@ Rules, checked automatically on every push:
 | Type checking | mypy, in strict mode |
 | Tests | pytest and Hypothesis, with a real Postgres for database tests |
 | Runtime | Python 3.14, PostgreSQL 18 |
-| Dashboard | Next.js with TypeScript |
+| Dashboard | Next.js with TypeScript, TanStack Query, shadcn/ui with Tailwind CSS, TradingView Lightweight Charts |
 
-The tools were checked against their current docs on 2026-12-27 for the features used here. Versions are pinned in `backend/uv.lock`. Check the current docs again before writing code against any of these tools.
+The tools were checked against their current docs on 2026-12-27 for the features used here. Versions are pinned in `backend/uv.lock` and `frontend/package-lock.json`. Check the current docs again before writing code against any of these tools.
 
 ## 7. Configuration and operations
 
@@ -299,7 +305,7 @@ The tools were checked against their current docs on 2026-12-27 for the features
 - **Admin key.** The same value is set for the API and for the Next.js server.
 - **Containers** restart automatically. Migrations run in a short-lived container before the API and the engine start.
 - **Database users.** Migrations run as the owner. The API and the engine use `exchange_app`, which cannot delete anything or change past trades.
-- **Health.** The API and the engine each have a health check for Docker. The engine is unhealthy if its main loop stops, not when Binance is down, because a restart would not fix that. The loop writes the time to a file, and the check allows 2 minutes of silence.
+- **Health.** The API, the engine and the dashboard each have a health check for Docker. The engine is unhealthy if its main loop stops, not when Binance is down, because a restart would not fix that. The loop writes the time to a file, and the check allows 2 minutes of silence.
 - **Logs** are structured JSON, with order and account IDs. API keys are never logged.
 - **Backups** run once a night and contain the whole database. They are written with `pg_dump` to a normal folder on the PC, outside Docker. Only one backup is kept: the new one is written to a temporary file first, and replaces the old one only after it has finished and can be read. If a backup fails, the old one stays and the error is logged.
 - **Time.** Everything is stored and sent in UTC. The PC's clock must be synchronized, because the 10-second limit depends on it.

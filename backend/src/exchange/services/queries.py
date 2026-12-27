@@ -6,13 +6,13 @@ from decimal import Decimal
 from uuid import UUID
 
 from exchange.domain.candles import MINUTE, Candle, Interval, floor_time
-from exchange.domain.entities import Account, Order, Trade
+from exchange.domain.entities import Account, Order
 from exchange.domain.indicators import Indicator, Series, parse_indicator, rounded
 from exchange.domain.market import Instrument
 from exchange.domain.statistics import Statistics, calculate_statistics
 from exchange.services.accounts import AccountService
 from exchange.services.errors import InvalidRequestError, NotFoundError
-from exchange.services.ports import Clock, EquitySnapshot, SeriesName, Storage
+from exchange.services.ports import Clock, EquitySnapshot, SavedTrade, SeriesName, Storage
 
 EQUITY_STEP = 5 * MINUTE
 MAX_INDICATORS = 10
@@ -138,7 +138,7 @@ class AccountQueries:
         self._storage = storage
         self._accounts = accounts
 
-    async def order(self, account_id: UUID, order_id: UUID) -> tuple[Order, list[Trade]]:
+    async def order(self, account_id: UUID, order_id: UUID) -> tuple[Order, list[SavedTrade]]:
         async with self._storage.read() as tx:
             order = await tx.trading.get_order(order_id)
             if order is None or order.account_id != account_id:

@@ -3,7 +3,7 @@
 from collections.abc import AsyncGenerator, Awaitable, Callable, Collection, Iterable, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
 from typing import Protocol
@@ -15,6 +15,7 @@ from exchange.domain.market import Instrument, OrderBook
 from exchange.domain.trading_account import TradingAccount
 from exchange.domain.types import (
     LedgerEntryType,
+    OrderAction,
     OrderStatus,
     OrderType,
     PositionSide,
@@ -91,6 +92,20 @@ class EquitySnapshot:
 class SavedLedgerEntry:
     id: int
     entry: LedgerEntry
+
+
+@dataclass(frozen=True, slots=True)
+class SavedTrade:
+    """A trade, with what its order was for."""
+
+    trade: Trade
+    position_side: PositionSide
+    action: OrderAction
+    order_type: OrderType
+
+    @property
+    def id(self) -> UUID:
+        return self.trade.id
 
 
 @dataclass(frozen=True, slots=True)
@@ -189,13 +204,22 @@ class TradingRepository(Protocol):
         order_id: UUID | None = None,
         ids: Collection[UUID] | None = None,
         recovered_since: datetime | None = None,
-    ) -> list[Trade]: ...
+    ) -> list[SavedTrade]: ...
     async def list_ledger(
         self, account_id: UUID, *, limit: int, after: int | None = None
     ) -> list[SavedLedgerEntry]: ...
     async def list_equity(
-        self, account_id: UUID, *, start: datetime | None, end: datetime | None, limit: int | None
-    ) -> list[EquitySnapshot]: ...
+        self,
+        account_id: UUID,
+        *,
+        start: datetime | None,
+        end: datetime | None,
+        limit: int | None,
+        step: timedelta | None = None,
+    ) -> list[EquitySnapshot]:
+        """With a step, only the last snapshot of each interval of that length."""
+        ...
+
     async def ledger_totals(
         self, account_id: UUID, since: datetime
     ) -> dict[LedgerEntryType, Decimal]: ...

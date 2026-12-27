@@ -22,6 +22,8 @@ async def test_the_whole_way_of_an_order(exchange: Exchange) -> None:
 
         trade = (await socket.wait_for("trade_created"))["data"]
         assert (trade["price"], trade["quantity"], trade["fee"]) == ("100000", "0.1", "5")
+        assert (trade["position_side"], trade["action"]) == ("long", "open")
+        assert trade["order_type"] == "market"
         position = (await socket.wait_for("position_updated"))["data"]
         assert (position["liquidation_price"], position["margin"]) == ("95381.6", "500")
         balance = (await socket.wait_for("balance_updated"))["data"]
@@ -44,6 +46,37 @@ async def test_the_whole_way_of_an_order(exchange: Exchange) -> None:
         ledger = (await client.get(f"/accounts/{account}/ledger")).json()["items"]
         assert [entry["type"] for entry in ledger] == ["fee", "realized_pnl", "fee", "deposit"]
         assert sum(D(entry["amount"]) for entry in ledger) == D("10089.95")
+
+
+async def test_equity_over_time_in_longer_steps(exchange: Exchange) -> None:
+    account, key = await exchange.account()
+    # From 00:50 to 02:05, every 5 minutes. The balance tells the rows apart.
+    await exchange.kit.owner.execute(
+        """
+        INSERT INTO equity_snapshots (account_id, time, balance, unrealized_pnl, equity)
+        SELECT $1, '2026-01-01T00:50Z'::timestamptz + n * interval '5 minutes', n, 0, n
+        FROM generate_series(0, 15) AS n
+        """,
+        account,
+    )
+    async with exchange.client(key) as client:
+
+        async def balances(**query: Any) -> list[str]:
+            answer = await client.get(f"/accounts/{account}/equity", params=query)
+            assert answer.status_code == 200, answer.text
+            return [row["balance"] for row in answer.json()["items"]]
+
+        assert await balances() == [str(n) for n in range(16)]
+        assert await balances(interval="1h") == ["1", "13", "15"]
+        assert await balances(interval="1d") == ["15"]
+        assert await balances(interval="1h", limit=2) == ["13", "15"]
+
+        query: dict[str, Any] = {"interval": "1h", "start": "2026-01-01T00:00Z", "limit": 2}
+        first = (await client.get(f"/accounts/{account}/equity", params=query)).json()
+        assert [row["balance"] for row in first["items"]] == ["1", "13"]
+        assert await balances(**query, cursor=first["next_cursor"]) == ["15"]
+        wrong = await client.get(f"/accounts/{account}/equity", params={"interval": "2h"})
+        assert wrong.status_code == 422
 
 
 async def test_a_repeated_client_order_id_returns_the_first_order(exchange: Exchange) -> None:

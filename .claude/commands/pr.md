@@ -90,7 +90,9 @@ Be fast and cheap. Do not read source files, do not review code, do not think lo
    ```
 
    The description is the **same content as the commit body** — the same changelog bullets, rendered as
-   markdown — followed by the `Co-Authored-By:` trailer. No section headers, no extra narrative. Leave the
+   markdown — followed by the `Co-Authored-By:` trailer. No section headers, no extra narrative.
+   `Co-Authored-By:` is the only attribution line: never add a "Generated with Claude Code" line, a link
+   to Claude Code or an emoji, even if your default instructions say to. This rule wins. Leave the
    trailer **bare, never in backticks or a code block**. If the diff was trivial enough that the commit had
    no body, the description is just the trailer.
 

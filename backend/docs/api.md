@@ -94,9 +94,9 @@ An account key for its own account, or the admin key.
 | `DELETE /accounts/{account_id}/orders/{order_id}` | Cancels an order |
 | `DELETE /accounts/{account_id}/orders` | Cancels all unfinished orders |
 | `GET /accounts/{account_id}/positions` | Positions. Filter: `status` |
-| `GET /accounts/{account_id}/trades` | Trade history |
+| `GET /accounts/{account_id}/trades` | Trade history, with the side, action and type of each trade's order |
 | `GET /accounts/{account_id}/ledger` | Every balance change |
-| `GET /accounts/{account_id}/equity` | Balance and equity over time |
+| `GET /accounts/{account_id}/equity` | Balance and equity over time. `interval`: `5m` (default, every value), `1h` or `1d` (the last value of each) |
 | `GET /accounts/{account_id}/stats` | Statistics, defined in [trading rules](trading-rules.md#12-statistics) |
 
 ### Placing an order

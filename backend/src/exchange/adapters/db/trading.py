@@ -1,6 +1,6 @@
 from collections import defaultdict
 from collections.abc import Collection
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -18,7 +18,7 @@ from exchange.adapters.db.models import (
     PositionRow,
     TradeRow,
 )
-from exchange.domain.entities import Order, Position, Trade
+from exchange.domain.entities import Order, Position
 from exchange.domain.formulas import ZERO
 from exchange.domain.trading_account import TradingAccount
 from exchange.domain.types import (
@@ -37,8 +37,10 @@ from exchange.services.ports import (
     IdFactory,
     PageKey,
     SavedLedgerEntry,
+    SavedTrade,
 )
 
+EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 LAST_FILL_AT = (
     select(func.max(TradeRow.executed_at))
     .where(TradeRow.position_id == PositionRow.id)
@@ -266,7 +268,7 @@ class SqlTradingRepository:
         order_id: UUID | None = None,
         ids: Collection[UUID] | None = None,
         recovered_since: datetime | None = None,
-    ) -> list[Trade]:
+    ) -> list[SavedTrade]:
         conditions: list[ColumnElement[bool]] = [OrderRow.account_id == account_id]
         if order_id is not None:
             conditions.append(TradeRow.order_id == order_id)
@@ -275,12 +277,17 @@ class SqlTradingRepository:
         if recovered_since is not None:
             conditions += [TradeRow.is_recovered.is_(True), TradeRow.executed_at >= recovered_since]
         statement = (
-            select(TradeRow).join(OrderRow, OrderRow.id == TradeRow.order_id).where(*conditions)
+            select(TradeRow, OrderRow.position_side, OrderRow.action, OrderRow.type)
+            .join(OrderRow, OrderRow.id == TradeRow.order_id)
+            .where(*conditions)
         )
-        rows = await self._session.scalars(
+        rows = await self._session.execute(
             _page(statement, TradeRow.executed_at, TradeRow.id, after, limit)
         )
-        return [mapping.to_trade(row) for row in rows]
+        return [
+            SavedTrade(mapping.to_trade(row), side, action, order_type)
+            for row, side, action, order_type in rows
+        ]
 
     async def list_ledger(
         self, account_id: UUID, *, limit: int, after: int | None = None
@@ -294,13 +301,27 @@ class SqlTradingRepository:
         return [SavedLedgerEntry(row.id, mapping.to_ledger_entry(row)) for row in rows]
 
     async def list_equity(
-        self, account_id: UUID, *, start: datetime | None, end: datetime | None, limit: int | None
+        self,
+        account_id: UUID,
+        *,
+        start: datetime | None,
+        end: datetime | None,
+        limit: int | None,
+        step: timedelta | None = None,
     ) -> list[EquitySnapshot]:
         statement = select(EquitySnapshotRow).where(EquitySnapshotRow.account_id == account_id)
         if start is not None:
             statement = statement.where(EquitySnapshotRow.time >= start)
         if end is not None:
             statement = statement.where(EquitySnapshotRow.time <= end)
+        if step is not None:
+            bucket = func.date_bin(step, EquitySnapshotRow.time, EPOCH)
+            last_ones = (
+                statement.with_only_columns(func.max(EquitySnapshotRow.time))
+                .group_by(bucket)
+                .scalar_subquery()
+            )
+            statement = statement.where(EquitySnapshotRow.time.in_(last_ones))
         newest_first = start is None and limit is not None
         order = EquitySnapshotRow.time.desc() if newest_first else EquitySnapshotRow.time
         rows = list(await self._session.scalars(statement.order_by(order).limit(limit)))
