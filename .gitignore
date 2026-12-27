@@ -1,0 +1,7 @@
+# IDE
+.idea/
+
+# Secrets
+.env
+.env.*
+!.env.example
