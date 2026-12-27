@@ -51,7 +51,7 @@ Solid lines are requests or data. Dotted lines are Postgres notifications.
 | **Engine** | The only process that connects to Binance while running. Keeps live prices and the order book in memory, saves market data, fills orders, checks stop-losses, take-profits and liquidations, charges funding, recovers after outages |
 | **API** | Checks keys and account access, accepts and cancels orders, manages accounts, serves data, calculates indicators, sends live updates |
 | **History loader** | A one-time command that loads all available history. Safe to run again |
-| **Backups** | A nightly database dump to a folder on the PC |
+| **Backups** | A full database dump once a day, to a folder on the PC outside Docker. Only the newest one is kept |
 | **Dashboard** | The admin's website. Talks only to the API |
 
 ### Why it is built this way
@@ -289,5 +289,5 @@ FastAPI, SQLAlchemy, asyncpg, import-linter and Next.js were checked against the
 - **Containers** restart automatically. Migrations run before the API and the engine start.
 - **Health.** The API and the engine each have a health check for Docker. The engine is unhealthy if its main loop stops, not when Binance is down, because a restart would not fix that.
 - **Logs** are structured JSON, with order and account IDs. API keys are never logged.
-- **Backups** run nightly and are kept for 14 days.
+- **Backups** run once a night and contain the whole database. They are written with `pg_dump` to a normal folder on the PC, outside Docker. Only one backup is kept: the new one is written to a temporary file first, and replaces the old one only after it has finished and can be read. If a backup fails, the old one stays and the error is logged.
 - **Time.** Everything is stored and sent in UTC. The PC's clock must be synchronized, because the 10-second limit depends on it.

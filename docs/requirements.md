@@ -96,7 +96,7 @@ Exact rules and formulas are in [trading rules](../backend/docs/trading-rules.md
 
 - **O1.** Runs 24/7 in Docker Compose on a Windows PC with about 50 GB free.
 - **O2.** Starts again by itself after a crash or reboot, and recovers without manual steps.
-- **O3.** Makes a nightly database backup to a folder on the PC. Restoring from a backup has been tested.
+- **O3.** Makes one full database backup every night, to a folder on the PC outside Docker. The new backup replaces the old one. Restoring from a backup has been tested.
 - **O4.** Has structured logs and health checks. API keys never appear in logs.
 
 ## 8. Code quality
@@ -117,4 +117,5 @@ The backend is a long-lived production service, not a prototype.
 | Binance changes or blocks its public API | Binance code sits behind an interface. Bybit and OKX also responded without a key and could be backups |
 | The PC sleeps, or restarts for updates | Turn off sleep, start Docker automatically, and recover on start |
 | The disk fills up | Data health shows database size and free space |
-| The PC's disk fails | Nightly backups are on the same PC, so they would be lost too. Copy them to another device if the history matters |
+| The PC's disk fails | The backup is on the same PC, so it would be lost too. Copy it to another device if the history matters |
+| Data is damaged or deleted by mistake, and nobody notices before the next backup | Accepted: only one backup is kept, so the good copy would be replaced |

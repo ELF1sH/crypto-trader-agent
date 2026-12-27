@@ -96,7 +96,7 @@ Needs stage 3 and tasks 4.1-4.2.
 - [ ] **9.1 Install on the Windows PC.** Reachable only on the home network. [O1, O2, A3]
   *Done when:* it comes back by itself after a reboot and after pulling the network cable.
 - [ ] **9.2 Backups.** [O3]
-  *Done when:* a nightly backup has been restored into an empty database, and the balances match.
+  *Done when:* a nightly backup has been restored into an empty database, and the balances match. A new backup replaces the old one, and a failed backup leaves the old one in place.
 - [ ] **9.3 One week of running.** [M4]
   *Done when:* there are no unexplained gaps or errors, and measured growth is close to 3-4 GB a year.
 
