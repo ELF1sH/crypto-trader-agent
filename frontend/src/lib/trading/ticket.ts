@@ -9,8 +9,14 @@ import type {
   PositionSide,
 } from "../api/types";
 import { Decimal, floorToStep, isOnStep, parseAmount, ZERO } from "../decimal";
-import { formatMoney, formatPrice, formatQuantity } from "../format";
-import { affordableQuantity, bookSide, liquidationPrice, walkBook } from "./formulas";
+import { formatLeverage, formatMoney, formatPrice, formatQuantity } from "../format";
+import {
+  affordableQuantity,
+  averageLeverage,
+  bookSide,
+  liquidationPrice,
+  walkBook,
+} from "./formulas";
 
 /** The order form without its looks: what was typed, what is wrong with it, and what it would do. */
 export interface Draft {
@@ -18,12 +24,14 @@ export interface Draft {
   action: OrderAction;
   type: Exclude<OrderType, "liquidation">;
   quantity: string;
+  /** Only for opening orders. */
+  leverage: string;
   /** The limit or trigger price. */
   price: string;
 }
 
 export interface Situation {
-  account: Pick<Account, "free_balance" | "leverage">;
+  account: Pick<Account, "free_balance">;
   positions: readonly Position[];
   instrument: Instrument;
   lastPrice: string;
@@ -43,7 +51,7 @@ export interface Estimate {
 }
 
 export interface Review {
-  errors: { quantity?: string; price?: string; order?: string };
+  errors: { quantity?: string; leverage?: string; price?: string; order?: string };
   estimate: Estimate | null;
   /** Only when nothing is wrong. */
   order: NewOrder | null;
@@ -58,6 +66,12 @@ export const needsPrice = (type: OrderType) => type !== "market";
 const findPosition = (positions: readonly Position[], side: PositionSide) =>
   positions.find((position) => position.side === side && position.status === "open");
 
+/** A whole number that the exchange allows, or null. */
+export function parseLeverage(text: string, instrument: Instrument): Decimal | null {
+  const leverage = /^\d+$/.test(text.trim()) ? new Decimal(text.trim()) : ZERO;
+  return leverage.gte(1) && leverage.lte(instrument.max_leverage) ? leverage : null;
+}
+
 export function reviewDraft(draft: Draft, situation: Situation): Review {
   const { side, action, type } = draft;
   const { instrument, positions } = situation;
@@ -68,6 +82,10 @@ export function reviewDraft(draft: Draft, situation: Situation): Review {
   if (!quantity || quantity.isZero()) errors.quantity = "Enter a quantity in BTC.";
   else if (!isOnStep(quantity, instrument.quantity_step)) {
     errors.quantity = `Use steps of ${formatQuantity(instrument.quantity_step)} BTC.`;
+  }
+  const leverage = action === "open" ? parseLeverage(draft.leverage, instrument) : null;
+  if (action === "open" && !leverage) {
+    errors.leverage = `Enter a whole number from 1 to ${instrument.max_leverage}.`;
   }
   const price = needsPrice(type) ? parseAmount(draft.price) : null;
   if (needsPrice(type)) {
@@ -89,8 +107,8 @@ export function reviewDraft(draft: Draft, situation: Situation): Review {
       const value = quantity.mul(price ?? situation.lastPrice);
       if (value.lt(instrument.min_order_value)) {
         errors.quantity = `The order must be worth at least ${formatMoney(instrument.min_order_value)} USDT.`;
-      } else {
-        estimate = estimateOpening(side, quantity, price, position, situation);
+      } else if (leverage) {
+        estimate = estimateOpening(side, quantity, leverage, price, position, situation);
         if (estimate.margin!.add(estimate.fee).gt(situation.account.free_balance)) {
           errors.quantity = "The free balance does not cover the margin and the fee.";
         }
@@ -113,6 +131,7 @@ export function reviewDraft(draft: Draft, situation: Situation): Review {
             action,
             type,
             quantity: quantity.toFixed(),
+            ...(leverage && { leverage: leverage.toNumber() }),
             ...(price && { [priceField]: price.toFixed() }),
           }
         : null,
@@ -136,9 +155,10 @@ function checkTrigger(
 function estimateOpening(
   side: PositionSide,
   quantity: Decimal,
+  leverage: Decimal,
   limit: Decimal | null,
   position: Position | undefined,
-  { account, instrument, book }: Situation,
+  { instrument, book }: Situation,
 ): Estimate {
   const levels = bookSide(book, side, "open");
   const now = walkBook(
@@ -150,7 +170,7 @@ function estimateOpening(
   const waitingValue = waiting.mul(limit ?? 0);
   const value = now.value.add(waitingValue);
   const filled = now.quantity.add(waiting);
-  const margin = value.div(account.leverage);
+  const margin = value.div(leverage);
   const fee = now.value
     .mul(instrument.taker_fee_rate)
     .add(waitingValue.mul(instrument.maker_fee_rate));
@@ -176,6 +196,15 @@ function estimateOpening(
     margin: before.margin.add(margin),
     value: before.value.add(value),
   };
+  if (position && !leverage.eq(position.leverage)) {
+    const average = averageLeverage(
+      { value: before.value, leverage: position.leverage },
+      { value, leverage },
+    );
+    notes.push(
+      `Adds to the open ${side} at ${formatLeverage(position.leverage)}. Together they have ${formatLeverage(average)}.`,
+    );
+  }
   return {
     price: value.div(filled),
     value,
@@ -239,25 +268,22 @@ export function quantityForShare(draft: Draft, share: number, situation: Situati
     const open = new Decimal(findPosition(positions, draft.side)?.quantity ?? 0);
     return floorToStep(open.mul(share), instrument.quantity_step).toFixed();
   }
+  const leverage = parseLeverage(draft.leverage, instrument);
+  if (!leverage) return draft.quantity;
   const free = new Decimal(account.free_balance).mul(share);
   const limit = draft.type === "limit" ? parseAmount(draft.price) : null;
   if (limit?.gt(0)) {
-    return affordableQuantity(free, limit, account.leverage, instrument).toFixed();
+    return affordableQuantity(free, limit, leverage, instrument).toFixed();
   }
   // A large order fills at worse and worse prices, so the first guess is repeated with the price
   // it would really get. The small extra leaves room for a price that moves in the meantime.
   const levels = bookSide(book, draft.side, "open");
-  let quantity = affordableQuantity(
-    free,
-    levels[0]?.[0] ?? lastPrice,
-    account.leverage,
-    instrument,
-  );
+  let quantity = affordableQuantity(free, levels[0]?.[0] ?? lastPrice, leverage, instrument);
   for (let round = 0; round < 3 && quantity.gt(0); round++) {
     const fill = walkBook(levels, quantity);
     if (fill.quantity.isZero()) break;
     const price = fill.value.div(fill.quantity).mul("1.0005");
-    quantity = affordableQuantity(free, price, account.leverage, instrument);
+    quantity = affordableQuantity(free, price, leverage, instrument);
   }
   return quantity.toFixed();
 }

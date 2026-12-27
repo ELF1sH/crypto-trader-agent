@@ -15,8 +15,8 @@ from tests.unit.builders import NOW
 ACCOUNT, ORDER, POSITION, TRADE = (UUID(int=n) for n in range(1, 5))
 ROWS: dict[str, dict[str, Any]] = {
     "accounts": {
-        "id": ACCOUNT, "name": "a", "status": "active", "leverage": 20, "starting_balance": 100,
-        "balance": 100, "created_at": NOW, "updated_at": NOW,
+        "id": ACCOUNT, "name": "a", "status": "active", "starting_balance": 100, "balance": 100,
+        "created_at": NOW, "updated_at": NOW,
     },
     "positions": {
         "id": POSITION, "account_id": ACCOUNT, "instrument_id": 1, "side": "long",
@@ -26,8 +26,9 @@ ROWS: dict[str, dict[str, Any]] = {
     "orders": {
         "id": ORDER, "account_id": ACCOUNT, "instrument_id": 1, "position_id": POSITION,
         "client_order_id": "one", "position_side": "long", "action": "open", "type": "market",
-        "status": "filled", "quantity": 1, "filled_quantity": 1, "limit_price": None,
-        "trigger_price": None, "reserved_margin": 0, "created_at": NOW, "updated_at": NOW,
+        "status": "filled", "quantity": 1, "leverage": 20, "filled_quantity": 1,
+        "limit_price": None, "trigger_price": None, "reserved_margin": 0, "created_at": NOW,
+        "updated_at": NOW,
     },
     "trades": {
         "id": TRADE, "order_id": ORDER, "position_id": POSITION, "price": 100, "quantity": 1,
@@ -95,14 +96,13 @@ async def test_what_is_not_a_duplicate_is_allowed(app: asyncpg.Connection) -> No
     ("table", "changed"),
     [
         ("accounts", {"balance": -1}),
-        ("accounts", {"leverage": 0}),
-        ("accounts", {"leverage": 21}),
         ("accounts", {"starting_balance": 0}),
         ("positions", {"side": "short", "quantity": 0}),
         ("positions", {"side": "short", "quantity": -1}),
         ("positions", {"side": "short", "entry_price": 0}),
         ("positions", {"side": "short", "margin": -1}),
         ("positions", {"side": "short", "leverage": 21}),
+        ("positions", {"side": "short", "leverage": 0.5}),
         ("positions", {"side": "short", "closed_at": NOW}),
         ("orders", {"quantity": 0}),
         ("orders", {"filled_quantity": 2}),
@@ -112,6 +112,10 @@ async def test_what_is_not_a_duplicate_is_allowed(app: asyncpg.Connection) -> No
         ("orders", {"limit_price": 5}),
         ("orders", {"type": "stop_loss"}),
         ("orders", {"trigger_price": 5}),
+        ("orders", {"leverage": 0}),
+        ("orders", {"leverage": 21}),
+        ("orders", {"leverage": None}),
+        ("orders", {"action": "close"}),
         ("trades", {"price": 0}),
         ("trades", {"quantity": 0}),
         ("trades", {"fee": -1}),

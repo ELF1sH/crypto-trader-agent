@@ -55,7 +55,7 @@ If an account key asks for another account, the answer is `404`, the same as for
 | 403 | `admin_required` | An account key called an admin endpoint |
 | 404 | `not_found` | It does not exist, or belongs to another account |
 | 409 | `order_already_final` | Cancelling an order that is already filled, cancelled or rejected |
-| 409 | `account_not_empty` | Reset, close or leverage change with open positions or unfinished orders |
+| 409 | `account_not_empty` | Reset or close with open positions or unfinished orders |
 | 409 | `account_closed` | Trading on a closed account |
 | 409 | `name_taken` | Another account already has this name |
 | 422 | `invalid_request` | A field is missing or wrong, including price step, quantity step and minimum value |
@@ -86,8 +86,7 @@ An account key for its own account, or the admin key.
 | Method and path | What it does |
 |---|---|
 | `GET /me` | Whether the key is an account or admin key, and which account it belongs to |
-| `GET /accounts/{account_id}` | Balance, free balance, equity, margin in use, leverage |
-| `PUT /accounts/{account_id}/leverage` | Changes leverage, from 1 to 20 |
+| `GET /accounts/{account_id}` | Balance, free balance, equity, margin in use |
 | `POST /accounts/{account_id}/orders` | Places an order |
 | `GET /accounts/{account_id}/orders` | Orders. Filters: `status`, `type`, `position_side` |
 | `GET /accounts/{account_id}/orders/{order_id}` | One order with its trades |
@@ -107,6 +106,7 @@ An account key for its own account, or the admin key.
 | `action` | Yes | `open` (also adds to a position) or `close` |
 | `type` | Yes | `market`, `limit`, `stop_loss` or `take_profit` |
 | `quantity` | Yes | In BTC. A closing order larger than the position closes only what is left |
+| `leverage` | For `open` only | A whole number from 1 to 20. There is no default. Orders with different leverage can add to the same position, and its `leverage` is then [the average](trading-rules.md#4-opening-and-adding-to-a-position) |
 | `limit_price` | For `limit` only | |
 | `trigger_price` | For `stop_loss` and `take_profit` only | These two need `action: close` and an open position |
 | `client_order_id` | No, but recommended | Your own ID. Sending the same one again returns the first order, so retrying is safe |
@@ -119,6 +119,7 @@ An account key for its own account, or the admin key.
   "action": "open",
   "type": "limit",
   "quantity": "0.010",
+  "leverage": 5,
   "limit_price": "99500.00"
 }
 ```
@@ -134,7 +135,7 @@ There is no separate "close position" endpoint. Closing is a market order with `
 | Method and path | Key | What it does |
 |---|---|---|
 | `GET /accounts` | Admin | All accounts with balance, equity and return |
-| `POST /accounts` | Admin | Creates an account: name, starting balance, leverage |
+| `POST /accounts` | Admin | Creates an account: name, starting balance |
 | `PATCH /accounts/{account_id}` | Admin | Renames an account |
 | `POST /accounts/{account_id}/reset` | Admin | Back to the starting balance. History stays |
 | `POST /accounts/{account_id}/close` | Admin | Closes the account and revokes its keys |

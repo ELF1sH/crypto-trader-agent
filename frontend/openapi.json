@@ -1115,61 +1115,6 @@
         "security": [{ "APIKeyHeader": [] }]
       }
     },
-    "/api/v1/accounts/{account_id}/leverage": {
-      "put": {
-        "tags": ["Accounts"],
-        "summary": "Change leverage",
-        "description": "Only while the account has no open positions and no unfinished orders.",
-        "operationId": "change_leverage_api_v1_accounts__account_id__leverage_put",
-        "security": [{ "APIKeyHeader": [] }],
-        "parameters": [
-          {
-            "name": "account_id",
-            "in": "path",
-            "required": true,
-            "schema": { "type": "string", "format": "uuid", "title": "Account Id" }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/LeverageIn" } }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/AccountOut" } }
-            }
-          },
-          "401": {
-            "description": "`invalid_api_key`",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
-            }
-          },
-          "422": {
-            "description": "`invalid_request`",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
-            }
-          },
-          "404": {
-            "description": "`not_found`",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
-            }
-          },
-          "409": {
-            "description": "`account_not_empty`, `account_closed`",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/accounts/{account_id}/orders": {
       "post": {
         "tags": ["Orders"],
@@ -1924,14 +1869,6 @@
             "title": "Starting Balance",
             "default": "10000",
             "examples": ["0.01"]
-          },
-          "leverage": {
-            "type": "integer",
-            "maximum": 20.0,
-            "minimum": 1.0,
-            "title": "Leverage",
-            "description": "From 1 to 20",
-            "default": 20
           }
         },
         "additionalProperties": false,
@@ -1944,7 +1881,6 @@
           "id": { "type": "string", "format": "uuid", "title": "Id" },
           "name": { "type": "string", "title": "Name" },
           "status": { "$ref": "#/components/schemas/AccountStatus" },
-          "leverage": { "type": "integer", "title": "Leverage" },
           "starting_balance": {
             "type": "string",
             "title": "Starting Balance",
@@ -1992,7 +1928,6 @@
           "id",
           "name",
           "status",
-          "leverage",
           "starting_balance",
           "balance",
           "free_balance",
@@ -2319,21 +2254,6 @@
         "maxItems": 2,
         "minItems": 2
       },
-      "LeverageIn": {
-        "properties": {
-          "leverage": {
-            "type": "integer",
-            "maximum": 20.0,
-            "minimum": 1.0,
-            "title": "Leverage",
-            "description": "From 1 to 20"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": ["leverage"],
-        "title": "LeverageIn"
-      },
       "Liquidity": { "type": "string", "enum": ["maker", "taker"], "title": "Liquidity" },
       "MeOut": {
         "properties": {
@@ -2458,6 +2378,11 @@
           "type": { "$ref": "#/components/schemas/OrderType" },
           "status": { "$ref": "#/components/schemas/OrderStatus" },
           "quantity": { "type": "string", "title": "Quantity", "examples": ["100000.1"] },
+          "leverage": {
+            "anyOf": [{ "type": "integer" }, { "type": "null" }],
+            "title": "Leverage",
+            "description": "Empty for closing orders"
+          },
           "filled_quantity": {
             "type": "string",
             "title": "Filled Quantity",
@@ -2497,6 +2422,7 @@
           "type",
           "status",
           "quantity",
+          "leverage",
           "filled_quantity",
           "limit_price",
           "trigger_price",
@@ -2525,6 +2451,11 @@
             "description": "In BTC. A closing order larger than the position closes only what is left",
             "examples": ["0.01"]
           },
+          "leverage": {
+            "anyOf": [{ "type": "integer", "maximum": 20.0, "minimum": 1.0 }, { "type": "null" }],
+            "title": "Leverage",
+            "description": "Required for `open`, and only for it. From 1 to 20"
+          },
           "limit_price": {
             "anyOf": [{ "type": "string", "examples": ["0.01"] }, { "type": "null" }],
             "title": "Limit Price",
@@ -2550,6 +2481,7 @@
           {
             "action": "open",
             "client_order_id": "my-order-42",
+            "leverage": 5,
             "limit_price": "99500.00",
             "position_side": "long",
             "quantity": "0.010",
@@ -2573,6 +2505,11 @@
           "type": { "$ref": "#/components/schemas/OrderType" },
           "status": { "$ref": "#/components/schemas/OrderStatus" },
           "quantity": { "type": "string", "title": "Quantity", "examples": ["100000.1"] },
+          "leverage": {
+            "anyOf": [{ "type": "integer" }, { "type": "null" }],
+            "title": "Leverage",
+            "description": "Empty for closing orders"
+          },
           "filled_quantity": {
             "type": "string",
             "title": "Filled Quantity",
@@ -2607,6 +2544,7 @@
           "type",
           "status",
           "quantity",
+          "leverage",
           "filled_quantity",
           "limit_price",
           "trigger_price",
@@ -2792,7 +2730,12 @@
             "examples": ["100000.1"]
           },
           "entry_price": { "type": "string", "title": "Entry Price", "examples": ["100000.1"] },
-          "leverage": { "type": "integer", "title": "Leverage" },
+          "leverage": {
+            "type": "string",
+            "title": "Leverage",
+            "description": "Average of the orders that opened it",
+            "examples": ["100000.1"]
+          },
           "margin": { "type": "string", "title": "Margin", "examples": ["100000.1"] },
           "liquidation_price": {
             "type": "string",

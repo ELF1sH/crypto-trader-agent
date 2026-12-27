@@ -67,8 +67,8 @@ Source: Binance's BTCUSDT perpetual future (public, no key needed), plus the Fea
 Exact rules and formulas are in [trading rules](../backend/docs/trading-rules.md).
 
 - **T1.** Order types: market, limit, stop-loss and take-profit.
-- **T2.** Leverage from 1x to 20x, set per account. Margin is isolated: a position can lose only its own margin, plus the fees and funding it paid.
-- **T3.** An account can hold one long and one short at the same time. Another order in the same direction adds to the position and averages its entry price.
+- **T2.** Leverage from 1x to 20x, chosen for each opening order. An account has no leverage setting. Margin is isolated: a position can lose only its own margin, plus the fees and funding it paid.
+- **T3.** An account can hold one long and one short at the same time. Another order in the same direction adds to the position and averages its entry price and leverage.
 - **T4.** Fees, funding and liquidation follow real rates and prices. Fills use the live order book.
 - **T5.** New orders are rejected while prices are stale, meaning older than 10 seconds.
 - **T6.** After an outage, everything that would have happened to open orders and positions is applied, minute by minute.
@@ -87,9 +87,9 @@ Exact rules and formulas are in [trading rules](../backend/docs/trading-rules.md
 - **D1.** Live BTC chart with a choice of interval and indicators.
 - **D2.** Market stats: last and mark price, funding, open interest, long/short ratios, Fear & Greed.
 - **D3.** Account switcher, and a side-by-side comparison of accounts.
-- **D4.** Manual order form for every order type, with cancel and close buttons.
+- **D4.** Manual order form for every order type, with a choice of leverage, and cancel and close buttons.
 - **D5.** Open positions, waiting orders, trade history and balance over time.
-- **D6.** Account management: create, reset, change leverage, manage API keys.
+- **D6.** Account management: create, reset, manage API keys.
 - **D7.** Data health: how old each kind of data is, and whether the system is live, stale or recovering.
 
 ## 7. Running it

@@ -30,7 +30,6 @@ erDiagram
         uuid id PK
         text name UK
         enum status
-        smallint leverage "1 to 20"
         numeric starting_balance
         numeric balance
         timestamptz last_reset_at "null"
@@ -65,6 +64,7 @@ erDiagram
         enum type
         enum status
         numeric quantity
+        smallint leverage "null, 1 to 20"
         numeric filled_quantity
         numeric limit_price "null"
         numeric trigger_price "null"
@@ -81,7 +81,7 @@ erDiagram
         enum status
         numeric quantity
         numeric entry_price
-        smallint leverage
+        numeric leverage "average of its orders"
         numeric margin
         numeric liquidation_price
         numeric realized_pnl
@@ -133,8 +133,10 @@ erDiagram
 | `accounts.last_reset_at` | Statistics count from here. Empty if the account was never reset |
 | `api_keys.key_prefix` | The first characters of the key, used to find its row and to recognize the key in the dashboard |
 | `orders.position_id` | The position this order opened, added to or closes. Empty until known |
+| `orders.leverage` | Chosen for each opening order. Empty for closing orders, which need no margin |
 | `orders.reserved_margin` | Money set aside for the part of an opening limit order that is still waiting: margin plus the maker fee. Zero for all other orders |
 | `positions.quantity` | What is still open. Zero once the position is closed |
+| `positions.leverage` | Average of the orders that opened it, weighted by their value. Closing and funding do not change it |
 | `positions.liquidation_price` | Zero means the position cannot be liquidated, for example a 1x long |
 | `positions.realized_pnl` | Profit and loss booked so far, before fees and funding |
 | `trades.is_recovered` | The fill was applied after an outage, not live |
@@ -256,6 +258,7 @@ erDiagram
 | 6 | Quantities and prices are positive, and leverage is within limits | Check constraints. A closed position may have quantity zero |
 | 7 | Trades and ledger entries are never changed | The application's database user has no right to update or delete them. It has no right to delete rows in any table |
 | 8 | A limit price belongs only to limit orders, and a trigger price only to stop-loss and take-profit orders | Check constraints |
+| 9 | Every opening order has a leverage, and no closing order has one | Check constraint |
 
 Rules the code enforces, covered by tests:
 

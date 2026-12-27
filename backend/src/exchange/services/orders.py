@@ -35,6 +35,7 @@ class NewOrder:
     action: OrderAction
     type: OrderType
     quantity: Decimal
+    leverage: int | None = None
     limit_price: Decimal | None = None
     trigger_price: Decimal | None = None
     client_order_id: str | None = None
@@ -57,6 +58,10 @@ def check_order(new: NewOrder, instrument: Instrument) -> None:
         )
     if new.type in TRIGGER_TYPES and new.action is not OrderAction.CLOSE:
         refuse("stop_loss and take_profit orders must have action close.", "action")
+    if (new.action is OrderAction.OPEN) != (new.leverage is not None):
+        refuse("leverage is required for opening orders, and only for them.", "leverage")
+    if new.leverage is not None and not 1 <= new.leverage <= instrument.max_leverage:
+        refuse(f"leverage must be from 1 to {instrument.max_leverage}.", "leverage")
     if new.quantity <= ZERO or new.quantity % instrument.quantity_step != ZERO:
         refuse(
             f"quantity must be a multiple of {instrument.quantity_step.normalize():f}.", "quantity"
@@ -108,6 +113,7 @@ class OrderService:
                 action=new.action,
                 type=new.type,
                 quantity=new.quantity,
+                leverage=new.leverage,
                 limit_price=new.limit_price,
                 trigger_price=new.trigger_price,
                 created_at=now,

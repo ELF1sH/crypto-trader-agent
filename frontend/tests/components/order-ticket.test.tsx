@@ -100,6 +100,8 @@ describe("the order form", () => {
   it("sends exactly what was typed, and shows the result", async () => {
     const user = await show();
     await user.type(field("Quantity"), "0.1");
+    await user.clear(field("Leverage"));
+    await user.type(field("Leverage"), "7");
     await user.click(press("Open long"));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0].url).toBe(`/api/v1/accounts/${ACCOUNT.id}/orders`);
@@ -111,6 +113,7 @@ describe("the order form", () => {
       action: "open",
       type: "market",
       quantity: "0.1",
+      leverage: 7,
     });
     const rejected = order({
       client_order_id: id as string,
@@ -128,6 +131,33 @@ describe("the order form", () => {
     expect((field("Quantity") as HTMLInputElement).value).toBe("");
   });
 
+  it("starts at 1x, and keeps the chosen leverage for the next order", async () => {
+    const user = await show();
+    await user.type(field("Quantity"), "0.01");
+    await user.click(press("Open long"));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await user.click(press("10x"));
+    await user.type(field("Quantity"), "0.01");
+    await user.click(press("Open long"));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent.map(({ body }) => body.leverage)).toEqual([1, 10]);
+    expect((field("Leverage") as HTMLInputElement).value).toBe("10");
+  });
+
+  it("asks for a leverage only when opening", async () => {
+    const user = await show();
+    await user.clear(field("Leverage"));
+    expect(screen.getByText("Enter a whole number from 1 to 20.")).toBeTruthy();
+    await user.type(field("Quantity"), "0.01");
+    await user.click(press("Open long"));
+    expect(sent).toHaveLength(0);
+    await user.click(press("Close"));
+    expect(screen.queryByLabelText("Leverage")).toBeNull();
+    await user.click(press("Close long"));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].body).not.toHaveProperty("leverage");
+  });
+
   it("repeats an order with the same ID when the answer is lost, so it is placed once", async () => {
     answers = [
       () => {
@@ -137,7 +167,7 @@ describe("the order form", () => {
       accept,
     ];
     const user = await show();
-    await user.type(field("Quantity"), "0.1");
+    await user.type(field("Quantity"), "0.01");
     await user.click(press("Open long"));
     await waitFor(() => expect(sent).toHaveLength(3), { timeout: 4_000 });
     expect(new Set(sent.map(({ body }) => body.client_order_id)).size).toBe(1);
@@ -152,17 +182,17 @@ describe("the order form", () => {
         ),
     ];
     const user = await show();
-    await user.type(field("Quantity"), "0.1");
+    await user.type(field("Quantity"), "0.01");
     await user.click(press("Open long"));
     expect(await screen.findByText("No price for 14 seconds.")).toBeTruthy();
     await new Promise((done) => setTimeout(done, 700));
     expect(sent).toHaveLength(1);
-    expect((field("Quantity") as HTMLInputElement).value).toBe("0.1");
+    expect((field("Quantity") as HTMLInputElement).value).toBe("0.01");
   });
 
   it("asks first on an account that is not the personal one", async () => {
     const user = await show({ isPersonal: false });
-    await user.type(field("Quantity"), "0.1");
+    await user.type(field("Quantity"), "0.01");
     await user.click(press("Open long"));
     expect(await screen.findByText("Trade on Personal?")).toBeTruthy();
     expect(sent).toHaveLength(0);

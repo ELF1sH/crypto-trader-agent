@@ -36,7 +36,7 @@ async def list_accounts(parts: Parts) -> list[AccountOut]:
     responses=describe("name_taken"),
 )
 async def create_account(new: AccountIn, parts: Parts) -> AccountOut:
-    created = await parts.accounts.create(new.name, new.starting_balance, new.leverage)
+    created = await parts.accounts.create(new.name, new.starting_balance)
     return AccountOut.build(await parts.accounts.summary(created.id))
 
 

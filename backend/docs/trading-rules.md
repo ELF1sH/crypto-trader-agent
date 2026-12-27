@@ -12,7 +12,8 @@ Rates and limits come from the `instruments` table. BTCUSDT values are in the [d
 | `E` | Average entry price |
 | `P` | Fill price |
 | `Mark` | Mark price: Binance's fair price, harder to manipulate than the last price |
-| `L` | Leverage |
+| `L` | Leverage of an opening order |
+| `Lp` | Average leverage of the position |
 | `M` | Margin set aside for the position |
 | `mmr` | Maintenance margin rate, 0.4% |
 
@@ -63,6 +64,7 @@ sequenceDiagram
 - An opening order is worth at least 50 USDT: quantity × limit price, or × last price for a market order. Closing orders have no minimum.
 - Prices are not stale.
 - Stop-loss and take-profit orders have action `close`.
+- An opening order has a leverage, a whole number from 1 to the instrument's `max_leverage`. A closing order has none.
 
 **Trading checks, by the engine.** A failure saves the order as `rejected`, with a reason.
 
@@ -105,7 +107,11 @@ sequenceDiagram
 margin for a fill  = P × q / L
 fee for a fill     = P × q × fee rate
 new entry price    = (E × Q + P × q) / (Q + q)
+new Lp             = (E × Q + P × q) / (E × Q / Lp + P × q / L)
 ```
+
+- **Leverage belongs to each opening order**, and it stays the same while the order waits. There is no setting for the account.
+- **Orders with different leverage can open the same position.** Their margins are added together, so the position has one margin and one liquidation price. `Lp` is the average, and shows how large the position is compared with that margin. No other formula uses it. Closing and funding do not change it.
 
 - **Market orders** are all or nothing on balance. The engine works out every fill first. If the free balance does not cover the total margin and fees, the whole order is rejected.
 - **Limit orders** need enough free balance for the part that fills now, plus a reservation for the waiting part:
@@ -226,7 +232,7 @@ stateDiagram-v2
 ## 11. Account rules
 
 - **Cancelling.** The API locks the account, cancels the order if it is not finished, releases its reservation and notifies the engine. This also works while prices are stale.
-- **Changing leverage, resetting and closing an account** are allowed only when it has no open positions and no unfinished orders. So every position and waiting order always has the account's current leverage.
+- **Resetting and closing an account** are allowed only when it has no open positions and no unfinished orders.
 - **Resetting** sets the balance to the starting balance with one `reset` ledger entry. History stays, and statistics start again.
 - **Closing** an account revokes its API keys. Its history stays readable for the admin.
 
@@ -244,7 +250,7 @@ Counted since the account was created or last reset.
 
 ## 13. Worked example
 
-An account with 10,000 USDT and 20x leverage.
+An account with 10,000 USDT. Every opening order has 20x leverage.
 
 | Step | Calculation | Balance | Margin | Free |
 |---|---|---|---|---|
@@ -258,6 +264,7 @@ An account with 10,000 USDT and 20x leverage.
 - **After adding:** (19,800 − 990) / (0.2 × 0.996) = 94,427.71, saved as 94,427.80.
 - **If it were liquidated** after the funding step instead of closed, the account would lose the 990 margin and keep 8,998.11.
 - **Equity** at mark price 99,500, after funding: 9,988.11 + 500 × 0.2 = 10,088.11.
+- **With different leverage:** if the first order had 5x, its margin would be 2,000. After adding at 20x, the margin is 2,490, the average leverage 19,800 / 2,490 = 7.95, and the liquidation price (19,800 − 2,490) / (0.2 × 0.996) = 86,897.59, saved as 86,897.60.
 
 ## 14. Simplifications compared with Binance
 

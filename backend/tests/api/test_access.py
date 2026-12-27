@@ -9,9 +9,9 @@ import pytest
 from tests.api.conftest import Exchange
 
 BODIES: dict[tuple[str, str], dict[str, Any]] = {
-    ("put", "/leverage"): {"leverage": 5},
     ("post", "/orders"): {
         "position_side": "long", "action": "open", "type": "market", "quantity": "0.1",
+        "leverage": 20,
     },
     ("patch", ""): {"name": "stolen"},
     ("post", "/api-keys"): {"name": "stolen"},
@@ -62,7 +62,7 @@ async def test_another_account_looks_like_one_that_does_not_exist(exchange: Exch
                 assert [a.status_code for a in answers] == [expected] * 2, f"{method} {path}"
                 assert answers[0].content == answers[1].content
                 checked += 1
-        assert checked >= 18
+        assert checked >= 17
         assert (await owner.get(f"/accounts/{victim}")).json() == before
         orders = (await owner.get(f"/accounts/{victim}/orders")).json()["items"]
         assert [(order["id"], order["status"]) for order in orders] == [(order_id, "open")]

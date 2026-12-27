@@ -27,18 +27,14 @@ export function CreateAccount() {
   const [isOpen, setIsOpen] = useState(false);
   const [name, setName] = useState("");
   const [balance, setBalance] = useState("10000");
-  const [leverage, setLeverage] = useState("20");
   const [isMine, setIsMine] = useState(false);
 
   const amount = parseAmount(balance);
-  const times = Number(leverage);
   const problem = !name.trim()
     ? "Enter a name."
     : !amount || amount.isZero()
       ? "Enter a starting balance above zero."
-      : !Number.isInteger(times) || times < 1 || times > 20
-        ? "Leverage goes from 1 to 20."
-        : null;
+      : null;
   const [wasTried, setWasTried] = useState(false);
 
   const create = useChange(
@@ -46,7 +42,7 @@ export function CreateAccount() {
     () =>
       read(
         api.POST("/api/v1/accounts", {
-          body: { name: name.trim(), starting_balance: amount!.toFixed(), leverage: times },
+          body: { name: name.trim(), starting_balance: amount!.toFixed() },
         }),
       ),
     "Account created",
@@ -96,27 +92,15 @@ export function CreateAccount() {
               onChange={(event) => setName(event.target.value)}
             />
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="grid gap-1.5">
-              <Label htmlFor="account-balance">Starting balance, USDT</Label>
-              <Input
-                id="account-balance"
-                value={balance}
-                inputMode="decimal"
-                autoComplete="off"
-                onChange={(event) => setBalance(event.target.value)}
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="account-leverage">Leverage, 1 to 20</Label>
-              <Input
-                id="account-leverage"
-                value={leverage}
-                inputMode="numeric"
-                autoComplete="off"
-                onChange={(event) => setLeverage(event.target.value)}
-              />
-            </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="account-balance">Starting balance, USDT</Label>
+            <Input
+              id="account-balance"
+              value={balance}
+              inputMode="decimal"
+              autoComplete="off"
+              onChange={(event) => setBalance(event.target.value)}
+            />
           </div>
           <Label className="items-start font-normal">
             <Checkbox checked={isMine} onCheckedChange={(isOn) => setIsMine(isOn)} />

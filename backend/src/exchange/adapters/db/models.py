@@ -78,13 +78,11 @@ class AccountRow(Base):
     __table_args__ = (
         CheckConstraint("balance >= 0", name="balance_not_negative"),
         CheckConstraint("starting_balance > 0", name="starting_balance_positive"),
-        CheckConstraint("leverage BETWEEN 1 AND 20", name="leverage_range"),
     )
 
     id: Mapped[UuidKey]
     name: Mapped[str] = mapped_column(unique=True)
     status: Mapped[AccountStatus] = mapped_column(pg_enum(AccountStatus, "account_status"))
-    leverage: Mapped[int] = mapped_column(SmallInteger)
     starting_balance: Mapped[Amount]
     balance: Mapped[Amount]
     last_reset_at: Mapped[datetime | None]
@@ -131,6 +129,10 @@ class OrderRow(Base):
             "(type IN ('stop_loss', 'take_profit')) = (trigger_price IS NOT NULL)",
             name="trigger_price_matches_type",
         ),
+        CheckConstraint("leverage BETWEEN 1 AND 20", name="leverage_range"),
+        CheckConstraint(
+            "(action = 'open') = (leverage IS NOT NULL)", name="leverage_matches_action"
+        ),
         Index(
             "ix_orders_unfinished",
             "status",
@@ -150,6 +152,7 @@ class OrderRow(Base):
     type: Mapped[OrderType] = mapped_column(pg_enum(OrderType, "order_type"))
     status: Mapped[OrderStatus] = mapped_column(ORDER_STATUS)
     quantity: Mapped[Amount]
+    leverage: Mapped[int | None] = mapped_column(SmallInteger)
     filled_quantity: Mapped[Amount]
     limit_price: Mapped[Amount | None]
     trigger_price: Mapped[Amount | None]
@@ -187,7 +190,7 @@ class PositionRow(Base):
     status: Mapped[PositionStatus] = mapped_column(pg_enum(PositionStatus, "position_status"))
     quantity: Mapped[Amount]
     entry_price: Mapped[Amount]
-    leverage: Mapped[int] = mapped_column(SmallInteger)
+    leverage: Mapped[Amount]
     margin: Mapped[Amount]
     liquidation_price: Mapped[Amount]
     realized_pnl: Mapped[Amount]

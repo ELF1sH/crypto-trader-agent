@@ -60,7 +60,6 @@ InputNumber = Annotated[
     WithJsonSchema({"type": "string", "examples": ["0.01"]}, mode="validation"),
 ]
 Time = Annotated[AwareDatetime, AfterValidator(_to_utc)]
-Leverage = Annotated[int, Field(ge=1, le=20, description="From 1 to 20")]
 Name = Annotated[str, Field(min_length=1, max_length=100, pattern=r"\S")]
 
 
@@ -196,7 +195,6 @@ class AccountOut(BaseModel):
     id: UUID
     name: str
     status: AccountStatus
-    leverage: int
     starting_balance: Number
     balance: Number = Field(description="All money in the account, including margin in use")
     free_balance: Number = Field(description="What new orders can use")
@@ -215,7 +213,6 @@ class AccountOut(BaseModel):
             id=account.id,
             name=account.name,
             status=account.status,
-            leverage=account.leverage,
             starting_balance=account.starting_balance,
             balance=account.balance,
             free_balance=summary.free_balance,
@@ -234,19 +231,12 @@ class AccountIn(BaseModel):
 
     name: Name = Field(examples=["momentum-agent"])
     starting_balance: Annotated[InputNumber, Field(gt=0, le=1_000_000_000)] = Decimal(10_000)
-    leverage: Leverage = 20
 
 
 class AccountChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: Name
-
-
-class LeverageIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    leverage: Leverage
 
 
 class OrderIn(BaseModel):
@@ -260,6 +250,7 @@ class OrderIn(BaseModel):
                     "action": "open",
                     "type": "limit",
                     "quantity": "0.010",
+                    "leverage": 5,
                     "limit_price": "99500.00",
                 }
             ]
@@ -271,6 +262,9 @@ class OrderIn(BaseModel):
     type: OrderType = Field(description="`liquidation` is used only by the engine")
     quantity: Annotated[InputNumber, Field(gt=0, le=1_000_000)] = Field(
         description="In BTC. A closing order larger than the position closes only what is left"
+    )
+    leverage: Annotated[int, Field(ge=1, le=20)] | None = Field(
+        default=None, description="Required for `open`, and only for it. From 1 to 20"
     )
     limit_price: Annotated[InputNumber, Field(gt=0)] | None = Field(
         default=None, description="Only for `limit`"
@@ -294,6 +288,7 @@ class OrderOut(Answer):
     type: OrderType
     status: OrderStatus
     quantity: Number
+    leverage: int | None = Field(description="Empty for closing orders")
     filled_quantity: Number
     limit_price: Number | None
     trigger_price: Number | None
@@ -348,7 +343,7 @@ class PositionOut(Answer):
     status: PositionStatus
     quantity: Number = Field(description="What is still open")
     entry_price: Number
-    leverage: int
+    leverage: Number = Field(description="Average of the orders that opened it")
     margin: Number
     liquidation_price: Number = Field(description="0 means it cannot be liquidated")
     realized_pnl: Number = Field(description="Before fees and funding")

@@ -4,6 +4,7 @@ import itertools
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal as D
+from typing import Any
 from uuid import UUID
 
 from exchange.domain.entities import Account, Order, Position
@@ -43,14 +44,12 @@ new_id = id_factory()
 
 def make_account(
     balance: str = "10000",
-    leverage: int = 20,
     positions: Iterable[Position] = (),
     orders: Iterable[Order] = (),
 ) -> TradingAccount:
     account = Account(
         id=new_id(),
         name="test",
-        leverage=leverage,
         starting_balance=D(balance),
         balance=D(balance),
         created_at=NOW,
@@ -68,6 +67,7 @@ def make_order(
     action: str = "open",
     limit: str | None = None,
     trigger: str | None = None,
+    leverage: int = 20,
     at: datetime = NOW,
 ) -> Order:
     return Order(
@@ -78,6 +78,7 @@ def make_order(
         action=OrderAction(action),
         type=OrderType(kind),
         quantity=D(quantity),
+        leverage=leverage if action == "open" else None,
         limit_price=D(limit) if limit else None,
         trigger_price=D(trigger) if trigger else None,
         created_at=at,
@@ -127,9 +128,9 @@ def minute(
 
 
 def submit(
-    trading: TradingAccount, kind: str, quantity: str, price: str | MarketSnapshot, **fields: str
+    trading: TradingAccount, kind: str, quantity: str, price: str | MarketSnapshot, **fields: Any
 ) -> Order:
-    order = make_order(trading, kind, quantity, **fields)  # type: ignore[arg-type]
+    order = make_order(trading, kind, quantity, **fields)
     snapshot = market(price) if isinstance(price, str) else price
     trading.submit(order, BTC, snapshot, NOW)
     return order

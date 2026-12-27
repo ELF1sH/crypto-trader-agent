@@ -19,7 +19,13 @@ import {
 import { errorText } from "@/lib/api/client";
 import { ledgerQuery, ordersQuery, positionsQuery, tradesQuery } from "@/lib/api/queries";
 import type { LedgerEntry, Order, Position, Trade } from "@/lib/api/types";
-import { formatDateTime, formatMoney, formatPrice, formatQuantity } from "@/lib/format";
+import {
+  formatDateTime,
+  formatLeverage,
+  formatMoney,
+  formatPrice,
+  formatQuantity,
+} from "@/lib/format";
 import { LEDGER_TYPES, LIQUIDITY, ORDER_STATUSES, ORDER_TYPES, REJECT_REASONS } from "@/lib/words";
 
 interface Column<Row> {
@@ -101,7 +107,7 @@ const POSITION_COLUMNS: Column<Position>[] = [
   { title: "Status", show: (row) => POSITION_STATUSES[row.status] },
   { title: "Entry price", isNumber: true, show: (row) => formatPrice(row.entry_price) },
   { title: "Still open, BTC", isNumber: true, show: (row) => formatQuantity(row.quantity) },
-  { title: "Leverage", isNumber: true, show: (row) => `${row.leverage}x` },
+  { title: "Leverage", isNumber: true, show: (row) => formatLeverage(row.leverage) },
   {
     title: "Profit before fees and funding",
     isNumber: true,
@@ -125,6 +131,11 @@ const ORDER_COLUMNS: Column<Order>[] = [
       const price = row.limit_price ?? row.trigger_price;
       return price ? formatPrice(price) : "Market";
     },
+  },
+  {
+    title: "Leverage",
+    isNumber: true,
+    show: (row) => (row.leverage ? `${row.leverage}x` : "–"),
   },
   { title: "Quantity, BTC", isNumber: true, show: (row) => formatQuantity(row.quantity) },
   { title: "Filled, BTC", isNumber: true, show: (row) => formatQuantity(row.filled_quantity) },

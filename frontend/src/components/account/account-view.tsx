@@ -152,7 +152,6 @@ function Results({ account }: { account: Account }) {
             {result?.win_rate ? formatPercent(result.win_rate, { digits: 0 }) : "–"}
           </Stat>
           <Stat label="Started with">{formatMoney(account.starting_balance)}</Stat>
-          <Stat label="Leverage">{account.leverage}x</Stat>
         </dl>
       </Panel>
     </div>

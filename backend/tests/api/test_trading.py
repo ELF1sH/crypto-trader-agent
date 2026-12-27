@@ -6,7 +6,8 @@ import pytest
 from exchange.services.events import EngineStatus
 from tests.api.conftest import Exchange
 
-MARKET = {"position_side": "long", "action": "open", "type": "market", "quantity": "0.1"}
+CLOSE = {"position_side": "long", "action": "close", "type": "market", "quantity": "0.1"}
+MARKET = CLOSE | {"action": "open", "leverage": 20}
 
 
 async def test_the_whole_way_of_an_order(exchange: Exchange) -> None:
@@ -26,6 +27,7 @@ async def test_the_whole_way_of_an_order(exchange: Exchange) -> None:
         assert trade["order_type"] == "market"
         position = (await socket.wait_for("position_updated"))["data"]
         assert (position["liquidation_price"], position["margin"]) == ("95381.6", "500")
+        assert (placed.json()["leverage"], position["leverage"]) == (20, "20")
         balance = (await socket.wait_for("balance_updated"))["data"]
         assert (balance["balance"], balance["free_balance"]) == ("9995", "9495")
 
@@ -36,7 +38,7 @@ async def test_the_whole_way_of_an_order(exchange: Exchange) -> None:
         state = (await client.get(f"/accounts/{account}")).json()
         assert (state["unrealized_pnl"], state["equity"]) == ("100", "10095")
 
-        await client.post(f"/accounts/{account}/orders", json=MARKET | {"action": "close"})
+        await client.post(f"/accounts/{account}/orders", json=CLOSE)
         await exchange.kit.settle()
         stats = (await client.get(f"/accounts/{account}/stats")).json()
         # Opening fee 5, profit 100, closing fee 5.05.
@@ -107,6 +109,11 @@ async def test_a_repeated_client_order_id_returns_the_first_order(exchange: Exch
         ({"type": "limit", "limit_price": "100000.05"}, "limit_price"),
         ({"type": "stop_loss", "trigger_price": "90000"}, "action"),
         ({"type": "stop_loss", "action": "close"}, "trigger_price"),
+        ({"leverage": None}, "leverage"),
+        ({"leverage": 0}, "leverage"),
+        ({"leverage": 21}, "leverage"),
+        ({"leverage": "2.5"}, "leverage"),
+        ({"action": "close"}, "leverage"),
         ({"type": "liquidation"}, "type"),
         ({"symbol": "ETHUSDT"}, "symbol"),
         ({"surprise": 1}, "surprise"),
@@ -171,15 +178,39 @@ async def test_new_orders_are_refused_during_recovery(exchange: Exchange) -> Non
 async def test_rejections_say_why(exchange: Exchange) -> None:
     account, key = await exchange.account(starting_balance="100")
     async with exchange.client(key) as client:
-        for change, reason in (
-            ({}, "insufficient_balance"),
-            ({"action": "close"}, "no_open_position"),
-        ):
-            placed = await client.post(f"/accounts/{account}/orders", json=MARKET | change)
+        for body, reason in ((MARKET, "insufficient_balance"), (CLOSE, "no_open_position")):
+            placed = await client.post(f"/accounts/{account}/orders", json=body)
             await exchange.kit.settle()
             path = f"/accounts/{account}/orders/{placed.json()['id']}"
             order = (await client.get(path)).json()
             assert (order["status"], order["reject_reason"]) == ("rejected", reason)
+
+
+async def test_leverage_is_chosen_for_each_order(exchange: Exchange) -> None:
+    account, key = await exchange.account()
+    path = f"/accounts/{account}"
+    async with exchange.client(key) as client:
+        for leverage in (5, 20):
+            await client.post(f"{path}/orders", json=MARKET | {"leverage": leverage})
+        await client.post(f"{path}/orders", json=MARKET | {"leverage": 2, "position_side": "short"})
+        await exchange.kit.settle()
+        positions = (await client.get(f"{path}/positions")).json()["items"]
+        assert {(p["side"], p["leverage"], p["margin"]) for p in positions} == {
+            ("long", "8", "2500"),
+            ("short", "2", "5000"),
+        }
+        await client.post(f"{path}/orders", json=CLOSE)
+        orders = (await client.get(f"{path}/orders")).json()["items"]
+        assert [order["leverage"] for order in orders] == [None, 2, 20, 5]
+
+
+async def test_an_account_has_no_leverage(exchange: Exchange) -> None:
+    account, _ = await exchange.account()
+    path = f"/accounts/{account}"
+    assert "leverage" not in (await exchange.admin.get(path)).json()
+    assert (await exchange.admin.put(f"{path}/leverage", json={"leverage": 5})).status_code == 404
+    refused = await exchange.admin.post("/accounts", json={"name": "x", "leverage": 5})
+    assert refused.status_code == 422
 
 
 async def test_lists_are_read_in_pages(exchange: Exchange) -> None:
@@ -207,22 +238,16 @@ async def test_lists_are_read_in_pages(exchange: Exchange) -> None:
 
 async def test_managing_accounts(exchange: Exchange) -> None:
     admin = exchange.admin
-    account, key = await exchange.account(starting_balance="5000", leverage=10)
+    account, key = await exchange.account(starting_balance="5000")
     path = f"/accounts/{account}"
     async with exchange.client(key) as client:
-        assert (await client.put(f"{path}/leverage", json={"leverage": 21})).status_code == 422
-        changed = await client.put(f"{path}/leverage", json={"leverage": 5})
-        assert changed.json()["leverage"] == 5
-
+        name = (await client.get(path)).json()["name"]
         await client.post(f"{path}/orders", json=MARKET | {"quantity": "0.01"})
         await exchange.kit.settle()
-        for method, action, body in (
-            ("PUT", "leverage", {"leverage": 3}), ("POST", "reset", None), ("POST", "close", None),
-        ):  # fmt: skip
-            refused = await admin.request(method, f"{path}/{action}", json=body)
+        for action in ("reset", "close"):
+            refused = await admin.post(f"{path}/{action}")
             assert refused.json()["error"]["code"] == "account_not_empty"
-        closing = MARKET | {"quantity": "0.01", "action": "close"}
-        await client.post(f"{path}/orders", json=closing)
+        await client.post(f"{path}/orders", json=CLOSE | {"quantity": "0.01"})
         await exchange.kit.settle()
 
         assert (await client.get(path)).json()["balance"] == "4999"
@@ -235,7 +260,7 @@ async def test_managing_accounts(exchange: Exchange) -> None:
         assert (stats["finished_positions"], stats["fees"], stats["win_rate"]) == (0, "0", None)
 
         other, _ = await exchange.account()
-        taken = await admin.patch(f"/accounts/{other}", json={"name": changed.json()["name"]})
+        taken = await admin.patch(f"/accounts/{other}", json={"name": name})
         assert taken.json()["error"]["code"] == "name_taken"
         renamed = await admin.patch(path, json={"name": "renamed"})
         assert renamed.json()["name"] == "renamed"

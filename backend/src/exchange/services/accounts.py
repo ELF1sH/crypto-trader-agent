@@ -152,13 +152,12 @@ class AccountService:
 
     # --- Accounts --------------------------------------------------------------------------
 
-    async def create(self, name: str, starting_balance: Decimal, leverage: int) -> Account:
+    async def create(self, name: str, starting_balance: Decimal) -> Account:
         now = self._clock.now()
         balance = to_amount(starting_balance)
         account = Account(
             id=self._new_id(),
             name=name,
-            leverage=leverage,
             starting_balance=balance,
             balance=balance,
             created_at=now,
@@ -179,13 +178,6 @@ class AccountService:
                 await self._require_free_name(tx, name)
                 account.name = name
                 await self._save(tx, account)
-        return account
-
-    async def change_leverage(self, account_id: UUID, leverage: int) -> Account:
-        async with self._storage.begin() as tx:
-            account = await self._lock_empty(tx, account_id)
-            account.leverage = leverage
-            await self._save(tx, account)
         return account
 
     async def reset(self, account_id: UUID) -> Account:

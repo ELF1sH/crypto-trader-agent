@@ -116,7 +116,6 @@ function Comparison({
           <TableHead className={right}>Profit before costs</TableHead>
           <TableHead className={right}>Fees</TableHead>
           <TableHead className={right}>Funding</TableHead>
-          <TableHead className={right}>Leverage</TableHead>
           <TableHead>Counted since</TableHead>
         </TableRow>
       </TableHeader>
@@ -143,7 +142,6 @@ function Comparison({
             <TableCell className={right}>{formatMoney(account.equity)}</TableCell>
             <TableCell className={right}>{formatMoney(account.starting_balance)}</TableCell>
             <ResultCells result={statistics.get(account.id)} />
-            <TableCell className={right}>{account.leverage}x</TableCell>
             <TableCell>{formatDay(countedSince(account))}</TableCell>
           </TableRow>
         ))}

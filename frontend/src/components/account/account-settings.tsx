@@ -69,9 +69,6 @@ export function AccountSettings({ account, isEmpty }: { account: Account; isEmpt
               This is my account, in this browser
             </label>
           </Setting>
-          <Setting title="Leverage" text={isEmpty ? "From 1 to 20." : needsEmpty}>
-            <Leverage key={account.leverage} account={account} isEmpty={isEmpty} />
-          </Setting>
         </>
       )}
       <Setting title="API keys" text="An agent uses a key to trade on this account, and no other.">
@@ -181,48 +178,6 @@ function Rename({ account }: { account: Account }) {
         disabled={!next || next === account.name || rename.isPending}
       >
         Change name
-      </Button>
-    </form>
-  );
-}
-
-function Leverage({ account, isEmpty }: { account: Account; isEmpty: boolean }) {
-  const [text, setText] = useState(String(account.leverage));
-  const change = useChange(
-    account.id,
-    (leverage: number) =>
-      read(
-        api.PUT("/api/v1/accounts/{account_id}/leverage", {
-          params: { path: { account_id: account.id } },
-          body: { leverage },
-        }),
-      ),
-    "Leverage changed",
-  );
-  const leverage = Number(text);
-  const isValid = Number.isInteger(leverage) && leverage >= 1 && leverage <= 20;
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (isValid && leverage !== account.leverage) change.mutate(leverage);
-  };
-  return (
-    <form onSubmit={submit} className="flex gap-2">
-      <Input
-        aria-label="Leverage"
-        value={text}
-        inputMode="numeric"
-        autoComplete="off"
-        aria-invalid={!isValid}
-        disabled={!isEmpty}
-        onChange={(event) => setText(event.target.value)}
-        className="w-20"
-      />
-      <Button
-        type="submit"
-        variant="secondary"
-        disabled={!isEmpty || !isValid || leverage === account.leverage || change.isPending}
-      >
-        Change leverage
       </Button>
     </form>
   );
