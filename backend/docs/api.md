@@ -2,7 +2,7 @@
 
 REST for requests, WebSocket for live updates. All paths start with `/api/v1`.
 
-This file describes the design. Once the API exists, the Swagger page is the exact reference for REST, because it is generated from the code.
+The Swagger page is the exact reference for REST, because it is generated from the code. This file explains the ideas behind it, and is the reference for the WebSocket.
 
 ## 1. Swagger
 
@@ -33,10 +33,10 @@ If an account key asks for another account, the answer is `404`, the same as for
 
 ## 3. Conventions
 
-- **Numbers.** Prices, quantities and money are sent as strings, such as `"100000.10"`, so no client loses precision.
+- **Numbers.** Prices, quantities and money are sent as strings, such as `"100000.10"`, so no client loses precision. Requests must send them as strings too: a JSON number with a decimal point is refused.
 - **Times** are ISO 8601 in UTC, such as `2026-12-27T08:00:00Z`.
 - **Symbol.** Market endpoints take `symbol`, which is `BTCUSDT` by default.
-- **Long lists** take `limit` (100 by default, 1,000 at most) and return `next_cursor`. Pass it as `cursor` to get the next page. Newest first, except candles and other time series, which are oldest first and take `start` and `end`.
+- **Long lists** take `limit` (100 by default, 1,000 at most) and return `next_cursor`. Pass it as `cursor` to get the next page. Newest first, except candles and other time series, which are oldest first and take `start` and `end`, both included. Without `start` they return the newest rows, and have no next page.
 - **Errors** always have the same shape:
 
 ```json
@@ -57,8 +57,9 @@ If an account key asks for another account, the answer is `404`, the same as for
 | 409 | `order_already_final` | Cancelling an order that is already filled, cancelled or rejected |
 | 409 | `account_not_empty` | Reset, close or leverage change with open positions or unfinished orders |
 | 409 | `account_closed` | Trading on a closed account |
+| 409 | `name_taken` | Another account already has this name |
 | 422 | `invalid_request` | A field is missing or wrong, including price step, quantity step and minimum value |
-| 503 | `prices_stale` | New order while prices are stale or recovery is running |
+| 503 | `prices_stale` | New order while prices are stale or recovery is running, or no price has arrived yet |
 
 ## 4. Market data
 
@@ -76,7 +77,7 @@ Any valid key.
 | `GET /market/order-book-snapshots` | Saved 20-level books |
 | `GET /market/fear-greed` | Fear & Greed history |
 
-**Indicators:** simple and exponential moving averages (`sma_N`, `ema_N`), RSI (`rsi_N`), MACD (`macd_12_26_9`) and average true range (`atr_N`). They use finished candles only.
+**Indicators:** simple and exponential moving averages (`sma_N`, `ema_N`), RSI (`rsi_N`), MACD (`macd_12_26_9`) and average true range (`atr_N`). They use finished candles only. Up to 10 at once, each with a length of up to 500. MACD also returns its signal line and histogram.
 
 ## 5. Accounts and trading
 
@@ -186,6 +187,7 @@ Every message has the same outer shape:
 | `recovery_finished` | The recovered trades of this account |
 | `error` | The same `code` and `message` as REST errors |
 
+- Revoking a key closes its open connections at once, with code `1008`.
 - After reconnecting, subscribe again. The snapshot brings the client up to date. Messages missed in between are not sent again, but trades and orders can be read through REST.
 - The server sends a ping regularly and closes connections that do not answer.
-- A client that reads too slowly loses old ticker and book messages, never account messages. If its queue still grows too long, it is disconnected.
+- A client that reads too slowly loses old ticker and book messages, never account messages. If its queue still grows too long, it is disconnected with code `1013`.

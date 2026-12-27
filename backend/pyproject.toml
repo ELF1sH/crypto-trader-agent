@@ -1,0 +1,122 @@
+[project]
+name = "exchange"
+version = "0.1.0"
+description = "Simulated BTC futures exchange: real Binance market data, fake money"
+requires-python = ">=3.14"
+dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
+    "fastapi>=0.168.5",
+    "httpx>=0.29.0",
+    "pydantic-settings>=2.16.4",
+    "sqlalchemy[asyncio]>=2.1.10",
+    "uvicorn[standard]>=0.58.0",
+    "websockets>=17.4",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.8,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "asyncpg-stubs>=0.32.0",
+    "hypothesis>=6.179.0",
+    "import-linter>=2.18",
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.8",
+]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "DTZ", "PIE", "PT", "RET", "SIM", "TID", "ASYNC", "PERF", "RUF", "S", "LOG", "G"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"datetime.datetime.now".msg = "Use the Clock interface, so time can be controlled in tests."
+"time.time".msg = "Use the Clock interface, so time can be controlled in tests."
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Security"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["N817", "PT012", "S101", "S105", "S106", "S311", "S608", "TID251"]
+"src/exchange/adapters/clock.py" = ["TID251"]
+
+[tool.mypy]
+strict = true
+python_version = "3.14"
+plugins = ["pydantic.mypy"]
+files = ["src", "tests", "migrations"]
+warn_unreachable = true
+
+[[tool.mypy.overrides]]
+module = ["tests.*"]
+# mypy does not know that a method call can change a status it has just seen asserted.
+disable_error_code = ["comparison-overlap"]
+warn_unreachable = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+addopts = "-ra --strict-markers --strict-config"
+filterwarnings = ["error"]
+
+[tool.alembic]
+script_location = "%(here)s/migrations"
+
+[tool.importlinter]
+root_package = "exchange"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Layers: entry points, bootstrap, adapters, services, domain"
+type = "layers"
+layers = [
+    "exchange.api | exchange.engine | exchange.history_loader",
+    "exchange.bootstrap",
+    "exchange.adapters",
+    "exchange.services",
+    "exchange.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "Entry points reach adapters and domain only through bootstrap and services"
+type = "forbidden"
+source_modules = ["exchange.api", "exchange.engine", "exchange.history_loader"]
+forbidden_modules = ["exchange.adapters", "exchange.domain"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Adapters do not know each other"
+type = "independence"
+modules = [
+    "exchange.adapters.db",
+    "exchange.adapters.notifications",
+    "exchange.adapters.binance",
+    "exchange.adapters.fear_greed",
+]
+
+[[tool.importlinter.contracts]]
+name = "Domain is plain Python"
+type = "forbidden"
+source_modules = ["exchange.domain"]
+forbidden_modules = [
+    "alembic", "asyncio", "asyncpg", "fastapi", "httpx", "os", "pydantic", "pydantic_settings",
+    "socket", "sqlalchemy", "starlette", "time", "uvicorn", "websockets", "exchange.config",
+]
+
+[[tool.importlinter.contracts]]
+name = "Services know no framework, database or exchange"
+type = "forbidden"
+source_modules = ["exchange.services"]
+forbidden_modules = [
+    "alembic", "asyncpg", "fastapi", "httpx", "pydantic", "pydantic_settings",
+    "sqlalchemy", "starlette", "uvicorn", "websockets", "exchange.config",
+]
