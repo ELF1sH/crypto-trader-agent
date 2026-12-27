@@ -1,0 +1,114 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/archivo/wdth.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --color-raised: var(--raised);
+  --color-gain: var(--gain);
+  --color-gain-text: var(--gain-text);
+  --color-loss: var(--loss);
+  --color-loss-text: var(--loss-text);
+  --color-warn: var(--warn);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* One dark theme. The chart colors are repeated in lib/theme.ts, because a canvas cannot read these. */
+:root {
+  color-scheme: dark;
+  --background: #15181e;
+  --card: #1d2129;
+  --popover: #262b35;
+  --raised: #262b35;
+  --muted: #262b35;
+  --secondary: #2d333f;
+  --accent: #323947;
+  --border: #2f3542;
+  --input: #414959;
+  --foreground: #e9ebef;
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --secondary-foreground: var(--foreground);
+  --accent-foreground: var(--foreground);
+  --muted-foreground: #9ba3b2;
+  --primary: #e9ebef;
+  --primary-foreground: #15181e;
+  --ring: #338ced;
+  --gain: #2aa7a0;
+  --gain-text: #4cc4bb;
+  --loss: #e8544f;
+  --loss-text: #f5827c;
+  --destructive: var(--loss-text);
+  --warn: #fbb315;
+  --radius: 0.375rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    /* Compact, but still following the browser's own text size. */
+    font-size: 87.5%;
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+  button:not(:disabled),
+  [role="tab"] {
+    cursor: pointer;
+  }
+  h1,
+  h2,
+  h3 {
+    font-stretch: 110%;
+    @apply font-semibold;
+  }
+}
+
+/* Archivo has a width axis. Dense columns of numbers use its narrow end. */
+@utility narrow {
+  font-stretch: 87%;
+}
+@utility wide {
+  font-stretch: 112%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

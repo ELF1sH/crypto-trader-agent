@@ -18,7 +18,7 @@ from pydantic import (
 
 from exchange.services.accounts import AccountSummary
 from exchange.services.events import EngineStatus, MarketTick
-from exchange.services.ports import SavedLedgerEntry
+from exchange.services.ports import SavedLedgerEntry, SavedTrade
 from exchange.services.types import (
     AccountStatus,
     BookLevel,
@@ -303,10 +303,13 @@ class OrderOut(Answer):
     updated_at: datetime
 
 
-class TradeOut(Answer):
+class TradeOut(BaseModel):
     id: UUID
     order_id: UUID
     position_id: UUID
+    position_side: PositionSide
+    action: OrderAction
+    order_type: OrderType
     price: Number
     quantity: Number
     liquidity: Liquidity
@@ -314,6 +317,25 @@ class TradeOut(Answer):
     realized_pnl: Number
     is_recovered: bool = Field(description="Applied after an outage, not live")
     executed_at: datetime
+
+    @classmethod
+    def build(cls, saved: SavedTrade) -> Self:
+        trade = saved.trade
+        return cls(
+            id=trade.id,
+            order_id=trade.order_id,
+            position_id=trade.position_id,
+            position_side=saved.position_side,
+            action=saved.action,
+            order_type=saved.order_type,
+            price=trade.price,
+            quantity=trade.quantity,
+            liquidity=trade.liquidity,
+            fee=trade.fee,
+            realized_pnl=trade.realized_pnl,
+            is_recovered=trade.is_recovered,
+            executed_at=trade.executed_at,
+        )
 
 
 class OrderDetailsOut(OrderOut):

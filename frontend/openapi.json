@@ -1,0 +1,2983 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Crypto trader exchange",
+    "description": "\nA simulated BTC futures exchange: real market data from Binance, fake money.\n\n- Enter an API key through **Authorize** to try the endpoints. Requests sent from this page are\n  real: they place real simulated orders.\n- Prices, quantities and money are strings. Times are in UTC.\n- Live updates come over a WebSocket at `/api/v1/ws`, which this page cannot describe. See\n  `backend/docs/api.md`.\n",
+    "version": "1"
+  },
+  "paths": {
+    "/api/v1/market/instruments": {
+      "get": {
+        "tags": ["Market data"],
+        "summary": "Trading rules and fees",
+        "operationId": "instruments_api_v1_market_instruments_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": { "$ref": "#/components/schemas/InstrumentOut" },
+                  "type": "array",
+                  "title": "Response Instruments Api V1 Market Instruments Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        },
+        "security": [{ "APIKeyHeader": [] }]
+      }
+    },
+    "/api/v1/market/ticker": {
+      "get": {
+        "tags": ["Market data"],
+        "summary": "Current prices",
+        "operationId": "ticker_api_v1_market_ticker_get",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 20, "default": "BTCUSDT", "title": "Symbol" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/TickerOut" } }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "404": {
+            "description": "`not_found`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "503": {
+            "description": "`prices_stale`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/market/order-book": {
+      "get": {
+        "tags": ["Market data"],
+        "summary": "The current 20 levels on each side",
+        "operationId": "order_book_api_v1_market_order_book_get",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 20, "default": "BTCUSDT", "title": "Symbol" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OrderBookOut" } }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "404": {
+            "description": "`not_found`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "503": {
+            "description": "`prices_stale`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/market/candles": {
+      "get": {
+        "tags": ["Market data"],
+        "summary": "Finished candles, oldest first",
+        "operationId": "candles_api_v1_market_candles_get",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "interval",
+            "in": "query",
+            "required": false,
+            "schema": { "$ref": "#/components/schemas/Interval", "default": "1m" }
+          },
+          {
+            "name": "price",
+            "in": "query",
+            "required": false,
+            "schema": { "$ref": "#/components/schemas/PriceKind", "default": "last" }
+          },
+          {
+            "name": "symbol",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 20, "default": "BTCUSDT", "title": "Symbol" }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+              "description": "Included. Without it, the newest rows",
+              "title": "Start"
+            },
+            "description": "Included. Without it, the newest rows"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+              "description": "Included",
+              "title": "End"
+            },
+            "description": "Included"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "maxLength": 200 }, { "type": "null" }],
+              "description": "`next_cursor` of the last page",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` of the last page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Page_CandleOut_" } }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/market/indicators": {
+      "get": {
+        "tags": ["Market data"],
+        "summary": "Indicator values for finished candles",
+        "operationId": "indicators_api_v1_market_indicators_get",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "names",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 300,
+              "description": "Separated by commas: `sma_N`, `ema_N`, `rsi_N`, `atr_N`, `macd_12_26_9`",
+              "examples": ["rsi_14,ema_20"],
+              "title": "Names"
+            },
+            "description": "Separated by commas: `sma_N`, `ema_N`, `rsi_N`, `atr_N`, `macd_12_26_9`"
+          },
+          {
+            "name": "interval",
+            "in": "query",
+            "required": false,
+            "schema": { "$ref": "#/components/schemas/Interval", "default": "1h" }
+          },
+          {
+            "name": "symbol",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 20, "default": "BTCUSDT", "title": "Symbol" }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+              "description": "Included. Without it, the newest rows",
+              "title": "Start"
+            },
+            "description": "Included. Without it, the newest rows"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+              "description": "Included",
+              "title": "End"
+            },
+            "description": "Included"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/IndicatorsOut" } }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/market/funding-rates": {
+      "get": {
+        "tags": ["Market data"],
+        "summary": "Funding history, oldest first",
+        "operationId": "funding_rates_api_v1_market_funding_rates_get",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 20, "default": "BTCUSDT", "title": "Symbol" }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+              "description": "Included. Without it, the newest rows",
+              "title": "Start"
+            },
+            "description": "Included. Without it, the newest rows"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+              "description": "Included",
+              "title": "End"
+            },
+            "description": "Included"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "maxLength": 200 }, { "type": "null" }],
+              "description": "`next_cursor` of the last page",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` of the last page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Page_FundingRateOut_" }
+              }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/market/metrics": {
+      "get": {
+        "tags": ["Market data"],
+        "summary": "Open interest and long/short ratios, oldest first",
+        "operationId": "metrics_api_v1_market_metrics_get",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 20, "default": "BTCUSDT", "title": "Symbol" }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+              "description": "Included. Without it, the newest rows",
+              "title": "Start"
+            },
+            "description": "Included. Without it, the newest rows"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+              "description": "Included",
+              "title": "End"
+            },
+            "description": "Included"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "maxLength": 200 }, { "type": "null" }],
+              "description": "`next_cursor` of the last page",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` of the last page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Page_MetricsOut_" } }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/market/order-book-snapshots": {
+      "get": {
+        "tags": ["Market data"],
+        "summary": "Saved 20-level books, oldest first",
+        "operationId": "order_book_snapshots_api_v1_market_order_book_snapshots_get",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 20, "default": "BTCUSDT", "title": "Symbol" }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+              "description": "Included. Without it, the newest rows",
+              "title": "Start"
+            },
+            "description": "Included. Without it, the newest rows"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+              "description": "Included",
+              "title": "End"
+            },
+            "description": "Included"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "maxLength": 200 }, { "type": "null" }],
+              "description": "`next_cursor` of the last page",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` of the last page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Page_OrderBookOut_" }
+              }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/market/fear-greed": {
+      "get": {
+        "tags": ["Market data"],
+        "summary": "Fear & Greed index, oldest first",
+        "operationId": "fear_greed_api_v1_market_fear_greed_get",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }],
+              "title": "End"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/FearGreedOut" },
+                  "title": "Response Fear Greed Api V1 Market Fear Greed Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/accounts": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "All accounts",
+        "operationId": "list_accounts_api_v1_accounts_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": { "$ref": "#/components/schemas/AccountOut" },
+                  "type": "array",
+                  "title": "Response List Accounts Api V1 Accounts Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "403": {
+            "description": "`admin_required`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        },
+        "security": [{ "APIKeyHeader": [] }]
+      },
+      "post": {
+        "tags": ["Admin"],
+        "summary": "Create an account",
+        "operationId": "create_account_api_v1_accounts_post",
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/AccountIn" } }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/AccountOut" } }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "403": {
+            "description": "`admin_required`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "409": {
+            "description": "`name_taken`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        },
+        "security": [{ "APIKeyHeader": [] }]
+      }
+    },
+    "/api/v1/accounts/{account_id}": {
+      "patch": {
+        "tags": ["Admin"],
+        "summary": "Rename an account",
+        "operationId": "rename_account_api_v1_accounts__account_id__patch",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Account Id" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/AccountChange" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/AccountOut" } }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "403": {
+            "description": "`admin_required`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "404": {
+            "description": "`not_found`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "409": {
+            "description": "`name_taken`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": ["Accounts"],
+        "summary": "Balance, equity and margin",
+        "operationId": "get_account_api_v1_accounts__account_id__get",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Account Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/AccountOut" } }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "404": {
+            "description": "`not_found`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/accounts/{account_id}/reset": {
+      "post": {
+        "tags": ["Admin"],
+        "summary": "Back to the starting balance",
+        "description": "Only without open positions and unfinished orders. The history stays.",
+        "operationId": "reset_account_api_v1_accounts__account_id__reset_post",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Account Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/AccountOut" } }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "403": {
+            "description": "`admin_required`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "404": {
+            "description": "`not_found`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "409": {
+            "description": "`account_not_empty`, `account_closed`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/accounts/{account_id}/close": {
+      "post": {
+        "tags": ["Admin"],
+        "summary": "Close an account and revoke its keys",
+        "description": "Only without open positions and unfinished orders. It cannot be opened again.",
+        "operationId": "close_account_api_v1_accounts__account_id__close_post",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Account Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/AccountOut" } }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "403": {
+            "description": "`admin_required`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "404": {
+            "description": "`not_found`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "409": {
+            "description": "`account_not_empty`, `account_closed`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/accounts/{account_id}/api-keys": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "API keys, without the secret part",
+        "operationId": "list_api_keys_api_v1_accounts__account_id__api_keys_get",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Account Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/ApiKeyOut" },
+                  "title": "Response List Api Keys Api V1 Accounts  Account Id  Api Keys Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "403": {
+            "description": "`admin_required`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "404": {
+            "description": "`not_found`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Admin"],
+        "summary": "Create an API key",
+        "description": "The full key is in this answer only. It cannot be shown again.",
+        "operationId": "create_api_key_api_v1_accounts__account_id__api_keys_post",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Account Id" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ApiKeyIn" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/NewApiKeyOut" } }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "403": {
+            "description": "`admin_required`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "404": {
+            "description": "`not_found`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "409": {
+            "description": "`account_closed`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/accounts/{account_id}/api-keys/{key_id}": {
+      "delete": {
+        "tags": ["Admin"],
+        "summary": "Revoke an API key",
+        "operationId": "revoke_api_key_api_v1_accounts__account_id__api_keys__key_id__delete",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Key Id" }
+          },
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Account Id" }
+          }
+        ],
+        "responses": {
+          "204": { "description": "Successful Response" },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "403": {
+            "description": "`admin_required`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "404": {
+            "description": "`not_found`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "tags": ["Accounts"],
+        "summary": "Who this key belongs to",
+        "operationId": "me_api_v1_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/MeOut" } }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        },
+        "security": [{ "APIKeyHeader": [] }]
+      }
+    },
+    "/api/v1/accounts/{account_id}/leverage": {
+      "put": {
+        "tags": ["Accounts"],
+        "summary": "Change leverage",
+        "description": "Only while the account has no open positions and no unfinished orders.",
+        "operationId": "change_leverage_api_v1_accounts__account_id__leverage_put",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Account Id" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/LeverageIn" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/AccountOut" } }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "404": {
+            "description": "`not_found`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "409": {
+            "description": "`account_not_empty`, `account_closed`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/accounts/{account_id}/orders": {
+      "post": {
+        "tags": ["Orders"],
+        "summary": "Place an order",
+        "description": "The answer means that the order was saved, **not** that it was filled. The result arrives over WebSocket a moment later, or can be read here again. A repeated `client_order_id` returns the first order with status `200`.",
+        "operationId": "place_order_api_v1_accounts__account_id__orders_post",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Account Id" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/OrderIn" } }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OrderOut" } }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "404": {
+            "description": "`not_found`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "200": {
+            "description": "This `client_order_id` was used before",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OrderOut" } }
+            }
+          },
+          "409": {
+            "description": "`account_closed`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "503": {
+            "description": "`prices_stale`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": ["Orders"],
+        "summary": "Orders, newest first",
+        "operationId": "list_orders_api_v1_accounts__account_id__orders_get",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Account Id" }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                { "type": "array", "items": { "$ref": "#/components/schemas/OrderStatus" } },
+                { "type": "null" }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                { "type": "array", "items": { "$ref": "#/components/schemas/OrderType" } },
+                { "type": "null" }
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "name": "position_side",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "$ref": "#/components/schemas/PositionSide" }, { "type": "null" }],
+              "title": "Position Side"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "maxLength": 200 }, { "type": "null" }],
+              "description": "`next_cursor` of the last page",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` of the last page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Page_OrderOut_" } }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "404": {
+            "description": "`not_found`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Orders"],
+        "summary": "Cancel all unfinished orders",
+        "operationId": "cancel_all_orders_api_v1_accounts__account_id__orders_delete",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Account Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/OrderOut" },
+                  "title": "Response Cancel All Orders Api V1 Accounts  Account Id  Orders Delete"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "404": {
+            "description": "`not_found`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/accounts/{account_id}/orders/{order_id}": {
+      "get": {
+        "tags": ["Orders"],
+        "summary": "One order with its trades",
+        "operationId": "get_order_api_v1_accounts__account_id__orders__order_id__get",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Order Id" }
+          },
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Account Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OrderDetailsOut" } }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "404": {
+            "description": "`not_found`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Orders"],
+        "summary": "Cancel an order",
+        "description": "Also works while prices are stale. The filled part stays valid.",
+        "operationId": "cancel_order_api_v1_accounts__account_id__orders__order_id__delete",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Order Id" }
+          },
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Account Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OrderOut" } }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "404": {
+            "description": "`not_found`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "409": {
+            "description": "`order_already_final`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/accounts/{account_id}/positions": {
+      "get": {
+        "tags": ["History"],
+        "summary": "Positions, newest first",
+        "operationId": "list_positions_api_v1_accounts__account_id__positions_get",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Account Id" }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "$ref": "#/components/schemas/PositionStatus" }, { "type": "null" }],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "maxLength": 200 }, { "type": "null" }],
+              "description": "`next_cursor` of the last page",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` of the last page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Page_PositionOut_" } }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "404": {
+            "description": "`not_found`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/accounts/{account_id}/trades": {
+      "get": {
+        "tags": ["History"],
+        "summary": "Trades, newest first",
+        "operationId": "list_trades_api_v1_accounts__account_id__trades_get",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Account Id" }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "maxLength": 200 }, { "type": "null" }],
+              "description": "`next_cursor` of the last page",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` of the last page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Page_TradeOut_" } }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "404": {
+            "description": "`not_found`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/accounts/{account_id}/ledger": {
+      "get": {
+        "tags": ["History"],
+        "summary": "Every balance change, newest first",
+        "operationId": "list_ledger_api_v1_accounts__account_id__ledger_get",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Account Id" }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "maxLength": 200 }, { "type": "null" }],
+              "description": "`next_cursor` of the last page",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` of the last page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Page_LedgerEntryOut_" }
+              }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "404": {
+            "description": "`not_found`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/accounts/{account_id}/equity": {
+      "get": {
+        "tags": ["History"],
+        "summary": "Balance and equity over time, oldest first",
+        "operationId": "list_equity_api_v1_accounts__account_id__equity_get",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Account Id" }
+          },
+          {
+            "name": "interval",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/EquityInterval",
+              "description": "The last value of each interval. `5m` returns all",
+              "default": "5m"
+            },
+            "description": "The last value of each interval. `5m` returns all"
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+              "description": "Included. Without it, the newest rows",
+              "title": "Start"
+            },
+            "description": "Included. Without it, the newest rows"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+              "description": "Included",
+              "title": "End"
+            },
+            "description": "Included"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "maxLength": 200 }, { "type": "null" }],
+              "description": "`next_cursor` of the last page",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` of the last page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Page_EquityOut_" } }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "404": {
+            "description": "`not_found`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/accounts/{account_id}/stats": {
+      "get": {
+        "tags": ["History"],
+        "summary": "Statistics since creation or the last reset",
+        "operationId": "statistics_api_v1_accounts__account_id__stats_get",
+        "security": [{ "APIKeyHeader": [] }],
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Account Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/StatisticsOut" } }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "404": {
+            "description": "`not_found`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/status": {
+      "get": {
+        "tags": ["System"],
+        "summary": "Whether trading is live",
+        "operationId": "system_status_api_v1_system_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/StatusOut" } }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        },
+        "security": [{ "APIKeyHeader": [] }]
+      }
+    },
+    "/api/v1/system/data-health": {
+      "get": {
+        "tags": ["System"],
+        "summary": "Age and gaps of each kind of data",
+        "operationId": "data_health_api_v1_system_data_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/DataHealthOut" } }
+            }
+          },
+          "401": {
+            "description": "`invalid_api_key`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "403": {
+            "description": "`admin_required`",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        },
+        "security": [{ "APIKeyHeader": [] }]
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "tags": ["System"],
+        "summary": "For Docker: the API runs and reaches Postgres",
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/HealthOut" } }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AccountChange": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["name"],
+        "title": "AccountChange"
+      },
+      "AccountIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Name",
+            "examples": ["momentum-agent"]
+          },
+          "starting_balance": {
+            "type": "string",
+            "title": "Starting Balance",
+            "default": "10000",
+            "examples": ["0.01"]
+          },
+          "leverage": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Leverage",
+            "description": "From 1 to 20",
+            "default": 20
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["name"],
+        "title": "AccountIn"
+      },
+      "AccountOut": {
+        "properties": {
+          "id": { "type": "string", "format": "uuid", "title": "Id" },
+          "name": { "type": "string", "title": "Name" },
+          "status": { "$ref": "#/components/schemas/AccountStatus" },
+          "leverage": { "type": "integer", "title": "Leverage" },
+          "starting_balance": {
+            "type": "string",
+            "title": "Starting Balance",
+            "examples": ["100000.1"]
+          },
+          "balance": {
+            "type": "string",
+            "title": "Balance",
+            "description": "All money in the account, including margin in use",
+            "examples": ["100000.1"]
+          },
+          "free_balance": {
+            "type": "string",
+            "title": "Free Balance",
+            "description": "What new orders can use",
+            "examples": ["100000.1"]
+          },
+          "margin_in_use": { "type": "string", "title": "Margin In Use", "examples": ["100000.1"] },
+          "reserved_margin": {
+            "type": "string",
+            "title": "Reserved Margin",
+            "description": "Set aside for waiting limit orders",
+            "examples": ["100000.1"]
+          },
+          "unrealized_pnl": {
+            "type": "string",
+            "title": "Unrealized Pnl",
+            "examples": ["100000.1"]
+          },
+          "equity": { "type": "string", "title": "Equity", "examples": ["100000.1"] },
+          "total_return": {
+            "type": "string",
+            "title": "Total Return",
+            "description": "0.05 means 5%",
+            "examples": ["100000.1"]
+          },
+          "created_at": { "type": "string", "format": "date-time", "title": "Created At" },
+          "last_reset_at": {
+            "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+            "title": "Last Reset At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "status",
+          "leverage",
+          "starting_balance",
+          "balance",
+          "free_balance",
+          "margin_in_use",
+          "reserved_margin",
+          "unrealized_pnl",
+          "equity",
+          "total_return",
+          "created_at",
+          "last_reset_at"
+        ],
+        "title": "AccountOut"
+      },
+      "AccountStatus": { "type": "string", "enum": ["active", "closed"], "title": "AccountStatus" },
+      "ApiKeyIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Name",
+            "examples": ["laptop"]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["name"],
+        "title": "ApiKeyIn"
+      },
+      "ApiKeyOut": {
+        "properties": {
+          "id": { "type": "string", "format": "uuid", "title": "Id" },
+          "name": { "type": "string", "title": "Name" },
+          "prefix": {
+            "type": "string",
+            "title": "Prefix",
+            "description": "The first characters of the key, to recognize it"
+          },
+          "created_at": { "type": "string", "format": "date-time", "title": "Created At" },
+          "last_used_at": {
+            "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+            "title": "Last Used At"
+          },
+          "revoked_at": {
+            "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+            "title": "Revoked At"
+          }
+        },
+        "type": "object",
+        "required": ["id", "name", "prefix", "created_at", "last_used_at", "revoked_at"],
+        "title": "ApiKeyOut"
+      },
+      "CandleOut": {
+        "properties": {
+          "open_time": { "type": "string", "format": "date-time", "title": "Open Time" },
+          "open": { "type": "string", "title": "Open", "examples": ["100000.1"] },
+          "high": { "type": "string", "title": "High", "examples": ["100000.1"] },
+          "low": { "type": "string", "title": "Low", "examples": ["100000.1"] },
+          "close": { "type": "string", "title": "Close", "examples": ["100000.1"] },
+          "volume": {
+            "anyOf": [{ "type": "string", "examples": ["100000.1"] }, { "type": "null" }],
+            "title": "Volume",
+            "description": "In BTC. Empty for mark price candles"
+          },
+          "quote_volume": {
+            "anyOf": [{ "type": "string", "examples": ["100000.1"] }, { "type": "null" }],
+            "title": "Quote Volume",
+            "description": "In USDT"
+          },
+          "trade_count": {
+            "anyOf": [{ "type": "integer" }, { "type": "null" }],
+            "title": "Trade Count"
+          },
+          "taker_buy_volume": {
+            "anyOf": [{ "type": "string", "examples": ["100000.1"] }, { "type": "null" }],
+            "title": "Taker Buy Volume"
+          },
+          "taker_buy_quote_volume": {
+            "anyOf": [{ "type": "string", "examples": ["100000.1"] }, { "type": "null" }],
+            "title": "Taker Buy Quote Volume"
+          }
+        },
+        "type": "object",
+        "required": [
+          "open_time",
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume",
+          "quote_volume",
+          "trade_count",
+          "taker_buy_volume",
+          "taker_buy_quote_volume"
+        ],
+        "title": "CandleOut"
+      },
+      "DataAgeOut": {
+        "properties": {
+          "name": { "type": "string", "title": "Name" },
+          "newest": {
+            "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+            "title": "Newest"
+          },
+          "age_seconds": {
+            "anyOf": [{ "type": "number" }, { "type": "null" }],
+            "title": "Age Seconds"
+          },
+          "missing_last_day": {
+            "anyOf": [{ "type": "integer" }, { "type": "null" }],
+            "title": "Missing Last Day",
+            "description": "Rows missing in the last 24 hours"
+          }
+        },
+        "type": "object",
+        "required": ["name", "newest", "age_seconds", "missing_last_day"],
+        "title": "DataAgeOut"
+      },
+      "DataHealthOut": {
+        "properties": {
+          "status": { "$ref": "#/components/schemas/EngineStatus" },
+          "data": {
+            "items": { "$ref": "#/components/schemas/DataAgeOut" },
+            "type": "array",
+            "title": "Data"
+          },
+          "database_bytes": { "type": "integer", "title": "Database Bytes" },
+          "free_disk_bytes": { "type": "integer", "title": "Free Disk Bytes" }
+        },
+        "type": "object",
+        "required": ["status", "data", "database_bytes", "free_disk_bytes"],
+        "title": "DataHealthOut"
+      },
+      "EngineStatus": {
+        "type": "string",
+        "enum": ["live", "stale", "recovering"],
+        "title": "EngineStatus"
+      },
+      "EquityInterval": { "type": "string", "enum": ["5m", "1h", "1d"], "title": "EquityInterval" },
+      "EquityOut": {
+        "properties": {
+          "time": { "type": "string", "format": "date-time", "title": "Time" },
+          "balance": { "type": "string", "title": "Balance", "examples": ["100000.1"] },
+          "unrealized_pnl": {
+            "type": "string",
+            "title": "Unrealized Pnl",
+            "examples": ["100000.1"]
+          },
+          "equity": { "type": "string", "title": "Equity", "examples": ["100000.1"] }
+        },
+        "type": "object",
+        "required": ["time", "balance", "unrealized_pnl", "equity"],
+        "title": "EquityOut"
+      },
+      "ErrorBody": {
+        "properties": {
+          "code": { "type": "string", "title": "Code", "examples": ["prices_stale"] },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "examples": ["No price for 14 seconds. New orders are rejected."]
+          },
+          "details": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Details",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": ["code", "message"],
+        "title": "ErrorBody"
+      },
+      "ErrorOut": {
+        "properties": { "error": { "$ref": "#/components/schemas/ErrorBody" } },
+        "type": "object",
+        "required": ["error"],
+        "title": "ErrorOut"
+      },
+      "FearGreedOut": {
+        "properties": {
+          "date": { "type": "string", "format": "date", "title": "Date" },
+          "value": { "type": "integer", "title": "Value" },
+          "classification": { "type": "string", "title": "Classification" }
+        },
+        "type": "object",
+        "required": ["date", "value", "classification"],
+        "title": "FearGreedOut"
+      },
+      "FundingRateOut": {
+        "properties": {
+          "funding_time": { "type": "string", "format": "date-time", "title": "Funding Time" },
+          "rate": { "type": "string", "title": "Rate", "examples": ["100000.1"] },
+          "mark_price": {
+            "anyOf": [{ "type": "string", "examples": ["100000.1"] }, { "type": "null" }],
+            "title": "Mark Price"
+          }
+        },
+        "type": "object",
+        "required": ["funding_time", "rate", "mark_price"],
+        "title": "FundingRateOut"
+      },
+      "HealthOut": {
+        "properties": { "status": { "type": "string", "title": "Status", "default": "ok" } },
+        "type": "object",
+        "title": "HealthOut"
+      },
+      "IndicatorsOut": {
+        "properties": {
+          "times": {
+            "items": { "type": "string", "format": "date-time" },
+            "type": "array",
+            "title": "Times",
+            "description": "Opening time of each candle"
+          },
+          "values": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [{ "type": "string", "examples": ["100000.1"] }, { "type": "null" }]
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Values",
+            "description": "One value for each time. Empty until there are enough candles"
+          }
+        },
+        "type": "object",
+        "required": ["times", "values"],
+        "title": "IndicatorsOut"
+      },
+      "InstrumentOut": {
+        "properties": {
+          "symbol": { "type": "string", "title": "Symbol" },
+          "price_step": { "type": "string", "title": "Price Step", "examples": ["100000.1"] },
+          "quantity_step": { "type": "string", "title": "Quantity Step", "examples": ["100000.1"] },
+          "min_order_value": {
+            "type": "string",
+            "title": "Min Order Value",
+            "examples": ["100000.1"]
+          },
+          "max_leverage": { "type": "integer", "title": "Max Leverage" },
+          "maker_fee_rate": {
+            "type": "string",
+            "title": "Maker Fee Rate",
+            "examples": ["100000.1"]
+          },
+          "taker_fee_rate": {
+            "type": "string",
+            "title": "Taker Fee Rate",
+            "examples": ["100000.1"]
+          },
+          "maintenance_margin_rate": {
+            "type": "string",
+            "title": "Maintenance Margin Rate",
+            "examples": ["100000.1"]
+          },
+          "is_active": { "type": "boolean", "title": "Is Active" }
+        },
+        "type": "object",
+        "required": [
+          "symbol",
+          "price_step",
+          "quantity_step",
+          "min_order_value",
+          "max_leverage",
+          "maker_fee_rate",
+          "taker_fee_rate",
+          "maintenance_margin_rate",
+          "is_active"
+        ],
+        "title": "InstrumentOut"
+      },
+      "Interval": {
+        "type": "string",
+        "enum": ["1m", "5m", "15m", "1h", "4h", "1d"],
+        "title": "Interval"
+      },
+      "LedgerEntryOut": {
+        "properties": {
+          "id": { "type": "integer", "title": "Id" },
+          "type": { "$ref": "#/components/schemas/LedgerEntryType" },
+          "amount": { "type": "string", "title": "Amount", "examples": ["100000.1"] },
+          "balance_after": { "type": "string", "title": "Balance After", "examples": ["100000.1"] },
+          "trade_id": {
+            "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }],
+            "title": "Trade Id"
+          },
+          "position_id": {
+            "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }],
+            "title": "Position Id"
+          },
+          "funding_time": {
+            "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+            "title": "Funding Time"
+          },
+          "created_at": { "type": "string", "format": "date-time", "title": "Created At" }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "amount",
+          "balance_after",
+          "trade_id",
+          "position_id",
+          "funding_time",
+          "created_at"
+        ],
+        "title": "LedgerEntryOut"
+      },
+      "LedgerEntryType": {
+        "type": "string",
+        "enum": ["deposit", "fee", "realized_pnl", "funding", "reset"],
+        "title": "LedgerEntryType"
+      },
+      "Level": {
+        "prefixItems": [
+          { "type": "string", "examples": ["100000.1"] },
+          { "type": "string", "examples": ["100000.1"] }
+        ],
+        "type": "array",
+        "maxItems": 2,
+        "minItems": 2
+      },
+      "LeverageIn": {
+        "properties": {
+          "leverage": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Leverage",
+            "description": "From 1 to 20"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["leverage"],
+        "title": "LeverageIn"
+      },
+      "Liquidity": { "type": "string", "enum": ["maker", "taker"], "title": "Liquidity" },
+      "MeOut": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "description": "`admin` or `account`",
+            "examples": ["account"]
+          },
+          "account_id": {
+            "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }],
+            "title": "Account Id"
+          }
+        },
+        "type": "object",
+        "required": ["role", "account_id"],
+        "title": "MeOut"
+      },
+      "MetricsOut": {
+        "properties": {
+          "time": { "type": "string", "format": "date-time", "title": "Time" },
+          "open_interest": {
+            "anyOf": [{ "type": "string", "examples": ["100000.1"] }, { "type": "null" }],
+            "title": "Open Interest"
+          },
+          "open_interest_value": {
+            "anyOf": [{ "type": "string", "examples": ["100000.1"] }, { "type": "null" }],
+            "title": "Open Interest Value"
+          },
+          "top_account_ratio": {
+            "anyOf": [{ "type": "string", "examples": ["100000.1"] }, { "type": "null" }],
+            "title": "Top Account Ratio"
+          },
+          "top_position_ratio": {
+            "anyOf": [{ "type": "string", "examples": ["100000.1"] }, { "type": "null" }],
+            "title": "Top Position Ratio"
+          },
+          "all_account_ratio": {
+            "anyOf": [{ "type": "string", "examples": ["100000.1"] }, { "type": "null" }],
+            "title": "All Account Ratio"
+          },
+          "taker_volume_ratio": {
+            "anyOf": [{ "type": "string", "examples": ["100000.1"] }, { "type": "null" }],
+            "title": "Taker Volume Ratio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "time",
+          "open_interest",
+          "open_interest_value",
+          "top_account_ratio",
+          "top_position_ratio",
+          "all_account_ratio",
+          "taker_volume_ratio"
+        ],
+        "title": "MetricsOut"
+      },
+      "NewApiKeyOut": {
+        "properties": {
+          "id": { "type": "string", "format": "uuid", "title": "Id" },
+          "name": { "type": "string", "title": "Name" },
+          "prefix": {
+            "type": "string",
+            "title": "Prefix",
+            "description": "The first characters of the key, to recognize it"
+          },
+          "created_at": { "type": "string", "format": "date-time", "title": "Created At" },
+          "last_used_at": {
+            "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+            "title": "Last Used At"
+          },
+          "revoked_at": {
+            "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+            "title": "Revoked At"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "The full key. It is shown only once, so save it now"
+          }
+        },
+        "type": "object",
+        "required": ["id", "name", "prefix", "created_at", "last_used_at", "revoked_at", "key"],
+        "title": "NewApiKeyOut"
+      },
+      "OrderAction": { "type": "string", "enum": ["open", "close"], "title": "OrderAction" },
+      "OrderBookOut": {
+        "properties": {
+          "symbol": { "type": "string", "title": "Symbol" },
+          "time": { "type": "string", "format": "date-time", "title": "Time" },
+          "bids": {
+            "items": { "$ref": "#/components/schemas/Level" },
+            "type": "array",
+            "title": "Bids",
+            "description": "Price and quantity, best price first"
+          },
+          "asks": {
+            "items": { "$ref": "#/components/schemas/Level" },
+            "type": "array",
+            "title": "Asks",
+            "description": "Price and quantity, best price first"
+          }
+        },
+        "type": "object",
+        "required": ["symbol", "time", "bids", "asks"],
+        "title": "OrderBookOut"
+      },
+      "OrderDetailsOut": {
+        "properties": {
+          "id": { "type": "string", "format": "uuid", "title": "Id" },
+          "client_order_id": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Client Order Id"
+          },
+          "position_id": {
+            "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }],
+            "title": "Position Id"
+          },
+          "position_side": { "$ref": "#/components/schemas/PositionSide" },
+          "action": { "$ref": "#/components/schemas/OrderAction" },
+          "type": { "$ref": "#/components/schemas/OrderType" },
+          "status": { "$ref": "#/components/schemas/OrderStatus" },
+          "quantity": { "type": "string", "title": "Quantity", "examples": ["100000.1"] },
+          "filled_quantity": {
+            "type": "string",
+            "title": "Filled Quantity",
+            "examples": ["100000.1"]
+          },
+          "limit_price": {
+            "anyOf": [{ "type": "string", "examples": ["100000.1"] }, { "type": "null" }],
+            "title": "Limit Price"
+          },
+          "trigger_price": {
+            "anyOf": [{ "type": "string", "examples": ["100000.1"] }, { "type": "null" }],
+            "title": "Trigger Price"
+          },
+          "reserved_margin": {
+            "type": "string",
+            "title": "Reserved Margin",
+            "examples": ["100000.1"]
+          },
+          "reject_reason": {
+            "anyOf": [{ "$ref": "#/components/schemas/RejectReason" }, { "type": "null" }]
+          },
+          "created_at": { "type": "string", "format": "date-time", "title": "Created At" },
+          "updated_at": { "type": "string", "format": "date-time", "title": "Updated At" },
+          "trades": {
+            "items": { "$ref": "#/components/schemas/TradeOut" },
+            "type": "array",
+            "title": "Trades"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "client_order_id",
+          "position_id",
+          "position_side",
+          "action",
+          "type",
+          "status",
+          "quantity",
+          "filled_quantity",
+          "limit_price",
+          "trigger_price",
+          "reserved_margin",
+          "reject_reason",
+          "created_at",
+          "updated_at",
+          "trades"
+        ],
+        "title": "OrderDetailsOut"
+      },
+      "OrderIn": {
+        "properties": {
+          "position_side": { "$ref": "#/components/schemas/PositionSide" },
+          "action": {
+            "$ref": "#/components/schemas/OrderAction",
+            "description": "`open` also adds to a position"
+          },
+          "type": {
+            "$ref": "#/components/schemas/OrderType",
+            "description": "`liquidation` is used only by the engine"
+          },
+          "quantity": {
+            "type": "string",
+            "title": "Quantity",
+            "description": "In BTC. A closing order larger than the position closes only what is left",
+            "examples": ["0.01"]
+          },
+          "limit_price": {
+            "anyOf": [{ "type": "string", "examples": ["0.01"] }, { "type": "null" }],
+            "title": "Limit Price",
+            "description": "Only for `limit`"
+          },
+          "trigger_price": {
+            "anyOf": [{ "type": "string", "examples": ["0.01"] }, { "type": "null" }],
+            "title": "Trigger Price",
+            "description": "Only for `stop_loss` and `take_profit`"
+          },
+          "client_order_id": {
+            "anyOf": [{ "type": "string", "maxLength": 64, "minLength": 1 }, { "type": "null" }],
+            "title": "Client Order Id",
+            "description": "Your own ID. Sending it again returns the first order, so retrying is safe"
+          },
+          "symbol": { "type": "string", "title": "Symbol", "default": "BTCUSDT" }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["position_side", "action", "type", "quantity"],
+        "title": "OrderIn",
+        "examples": [
+          {
+            "action": "open",
+            "client_order_id": "my-order-42",
+            "limit_price": "99500.00",
+            "position_side": "long",
+            "quantity": "0.010",
+            "type": "limit"
+          }
+        ]
+      },
+      "OrderOut": {
+        "properties": {
+          "id": { "type": "string", "format": "uuid", "title": "Id" },
+          "client_order_id": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Client Order Id"
+          },
+          "position_id": {
+            "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }],
+            "title": "Position Id"
+          },
+          "position_side": { "$ref": "#/components/schemas/PositionSide" },
+          "action": { "$ref": "#/components/schemas/OrderAction" },
+          "type": { "$ref": "#/components/schemas/OrderType" },
+          "status": { "$ref": "#/components/schemas/OrderStatus" },
+          "quantity": { "type": "string", "title": "Quantity", "examples": ["100000.1"] },
+          "filled_quantity": {
+            "type": "string",
+            "title": "Filled Quantity",
+            "examples": ["100000.1"]
+          },
+          "limit_price": {
+            "anyOf": [{ "type": "string", "examples": ["100000.1"] }, { "type": "null" }],
+            "title": "Limit Price"
+          },
+          "trigger_price": {
+            "anyOf": [{ "type": "string", "examples": ["100000.1"] }, { "type": "null" }],
+            "title": "Trigger Price"
+          },
+          "reserved_margin": {
+            "type": "string",
+            "title": "Reserved Margin",
+            "examples": ["100000.1"]
+          },
+          "reject_reason": {
+            "anyOf": [{ "$ref": "#/components/schemas/RejectReason" }, { "type": "null" }]
+          },
+          "created_at": { "type": "string", "format": "date-time", "title": "Created At" },
+          "updated_at": { "type": "string", "format": "date-time", "title": "Updated At" }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "client_order_id",
+          "position_id",
+          "position_side",
+          "action",
+          "type",
+          "status",
+          "quantity",
+          "filled_quantity",
+          "limit_price",
+          "trigger_price",
+          "reserved_margin",
+          "reject_reason",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "OrderOut"
+      },
+      "OrderStatus": {
+        "type": "string",
+        "enum": ["pending", "open", "partially_filled", "filled", "cancelled", "rejected"],
+        "title": "OrderStatus"
+      },
+      "OrderType": {
+        "type": "string",
+        "enum": ["market", "limit", "stop_loss", "take_profit", "liquidation"],
+        "title": "OrderType"
+      },
+      "Page_CandleOut_": {
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/CandleOut" },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Next Cursor",
+            "description": "Pass it as `cursor` to get the next page. Empty on the last one."
+          }
+        },
+        "type": "object",
+        "required": ["items"],
+        "title": "Page[CandleOut]"
+      },
+      "Page_EquityOut_": {
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/EquityOut" },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Next Cursor",
+            "description": "Pass it as `cursor` to get the next page. Empty on the last one."
+          }
+        },
+        "type": "object",
+        "required": ["items"],
+        "title": "Page[EquityOut]"
+      },
+      "Page_FundingRateOut_": {
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/FundingRateOut" },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Next Cursor",
+            "description": "Pass it as `cursor` to get the next page. Empty on the last one."
+          }
+        },
+        "type": "object",
+        "required": ["items"],
+        "title": "Page[FundingRateOut]"
+      },
+      "Page_LedgerEntryOut_": {
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/LedgerEntryOut" },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Next Cursor",
+            "description": "Pass it as `cursor` to get the next page. Empty on the last one."
+          }
+        },
+        "type": "object",
+        "required": ["items"],
+        "title": "Page[LedgerEntryOut]"
+      },
+      "Page_MetricsOut_": {
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/MetricsOut" },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Next Cursor",
+            "description": "Pass it as `cursor` to get the next page. Empty on the last one."
+          }
+        },
+        "type": "object",
+        "required": ["items"],
+        "title": "Page[MetricsOut]"
+      },
+      "Page_OrderBookOut_": {
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/OrderBookOut" },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Next Cursor",
+            "description": "Pass it as `cursor` to get the next page. Empty on the last one."
+          }
+        },
+        "type": "object",
+        "required": ["items"],
+        "title": "Page[OrderBookOut]"
+      },
+      "Page_OrderOut_": {
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/OrderOut" },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Next Cursor",
+            "description": "Pass it as `cursor` to get the next page. Empty on the last one."
+          }
+        },
+        "type": "object",
+        "required": ["items"],
+        "title": "Page[OrderOut]"
+      },
+      "Page_PositionOut_": {
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/PositionOut" },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Next Cursor",
+            "description": "Pass it as `cursor` to get the next page. Empty on the last one."
+          }
+        },
+        "type": "object",
+        "required": ["items"],
+        "title": "Page[PositionOut]"
+      },
+      "Page_TradeOut_": {
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/TradeOut" },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Next Cursor",
+            "description": "Pass it as `cursor` to get the next page. Empty on the last one."
+          }
+        },
+        "type": "object",
+        "required": ["items"],
+        "title": "Page[TradeOut]"
+      },
+      "PositionOut": {
+        "properties": {
+          "id": { "type": "string", "format": "uuid", "title": "Id" },
+          "side": { "$ref": "#/components/schemas/PositionSide" },
+          "status": { "$ref": "#/components/schemas/PositionStatus" },
+          "quantity": {
+            "type": "string",
+            "title": "Quantity",
+            "description": "What is still open",
+            "examples": ["100000.1"]
+          },
+          "entry_price": { "type": "string", "title": "Entry Price", "examples": ["100000.1"] },
+          "leverage": { "type": "integer", "title": "Leverage" },
+          "margin": { "type": "string", "title": "Margin", "examples": ["100000.1"] },
+          "liquidation_price": {
+            "type": "string",
+            "title": "Liquidation Price",
+            "description": "0 means it cannot be liquidated",
+            "examples": ["100000.1"]
+          },
+          "realized_pnl": {
+            "type": "string",
+            "title": "Realized Pnl",
+            "description": "Before fees and funding",
+            "examples": ["100000.1"]
+          },
+          "opened_at": { "type": "string", "format": "date-time", "title": "Opened At" },
+          "closed_at": {
+            "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+            "title": "Closed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "side",
+          "status",
+          "quantity",
+          "entry_price",
+          "leverage",
+          "margin",
+          "liquidation_price",
+          "realized_pnl",
+          "opened_at",
+          "closed_at"
+        ],
+        "title": "PositionOut"
+      },
+      "PositionSide": { "type": "string", "enum": ["long", "short"], "title": "PositionSide" },
+      "PositionStatus": {
+        "type": "string",
+        "enum": ["open", "closed", "liquidated"],
+        "title": "PositionStatus"
+      },
+      "PriceKind": { "type": "string", "enum": ["last", "mark"], "title": "PriceKind" },
+      "RejectReason": {
+        "type": "string",
+        "enum": [
+          "insufficient_balance",
+          "no_open_position",
+          "trigger_already_reached",
+          "prices_stale",
+          "engine_offline"
+        ],
+        "title": "RejectReason"
+      },
+      "StatisticsOut": {
+        "properties": {
+          "equity": { "type": "string", "title": "Equity", "examples": ["100000.1"] },
+          "total_return": {
+            "type": "string",
+            "title": "Total Return",
+            "description": "0.05 means 5%",
+            "examples": ["100000.1"]
+          },
+          "realized_pnl": { "type": "string", "title": "Realized Pnl", "examples": ["100000.1"] },
+          "fees": { "type": "string", "title": "Fees", "examples": ["100000.1"] },
+          "funding": {
+            "type": "string",
+            "title": "Funding",
+            "description": "Negative if more was paid than received",
+            "examples": ["100000.1"]
+          },
+          "finished_positions": { "type": "integer", "title": "Finished Positions" },
+          "winning_positions": { "type": "integer", "title": "Winning Positions" },
+          "win_rate": {
+            "anyOf": [{ "type": "string", "examples": ["100000.1"] }, { "type": "null" }],
+            "title": "Win Rate",
+            "description": "Empty until a position has finished"
+          },
+          "largest_drop": {
+            "type": "string",
+            "title": "Largest Drop",
+            "description": "0.25 means equity fell 25% from an earlier peak",
+            "examples": ["100000.1"]
+          }
+        },
+        "type": "object",
+        "required": [
+          "equity",
+          "total_return",
+          "realized_pnl",
+          "fees",
+          "funding",
+          "finished_positions",
+          "winning_positions",
+          "win_rate",
+          "largest_drop"
+        ],
+        "title": "StatisticsOut"
+      },
+      "StatusOut": {
+        "properties": {
+          "status": { "$ref": "#/components/schemas/EngineStatus" },
+          "price_age_seconds": {
+            "anyOf": [{ "type": "number" }, { "type": "null" }],
+            "title": "Price Age Seconds",
+            "description": "Empty until a first price arrives"
+          }
+        },
+        "type": "object",
+        "required": ["status", "price_age_seconds"],
+        "title": "StatusOut"
+      },
+      "TickerOut": {
+        "properties": {
+          "symbol": { "type": "string", "title": "Symbol" },
+          "last_price": { "type": "string", "title": "Last Price", "examples": ["100000.1"] },
+          "mark_price": { "type": "string", "title": "Mark Price", "examples": ["100000.1"] },
+          "best_bid": {
+            "anyOf": [{ "type": "string", "examples": ["100000.1"] }, { "type": "null" }],
+            "title": "Best Bid"
+          },
+          "best_ask": {
+            "anyOf": [{ "type": "string", "examples": ["100000.1"] }, { "type": "null" }],
+            "title": "Best Ask"
+          },
+          "time": { "type": "string", "format": "date-time", "title": "Time" },
+          "is_stale": { "type": "boolean", "title": "Is Stale" }
+        },
+        "type": "object",
+        "required": [
+          "symbol",
+          "last_price",
+          "mark_price",
+          "best_bid",
+          "best_ask",
+          "time",
+          "is_stale"
+        ],
+        "title": "TickerOut"
+      },
+      "TradeOut": {
+        "properties": {
+          "id": { "type": "string", "format": "uuid", "title": "Id" },
+          "order_id": { "type": "string", "format": "uuid", "title": "Order Id" },
+          "position_id": { "type": "string", "format": "uuid", "title": "Position Id" },
+          "position_side": { "$ref": "#/components/schemas/PositionSide" },
+          "action": { "$ref": "#/components/schemas/OrderAction" },
+          "order_type": { "$ref": "#/components/schemas/OrderType" },
+          "price": { "type": "string", "title": "Price", "examples": ["100000.1"] },
+          "quantity": { "type": "string", "title": "Quantity", "examples": ["100000.1"] },
+          "liquidity": { "$ref": "#/components/schemas/Liquidity" },
+          "fee": { "type": "string", "title": "Fee", "examples": ["100000.1"] },
+          "realized_pnl": { "type": "string", "title": "Realized Pnl", "examples": ["100000.1"] },
+          "is_recovered": {
+            "type": "boolean",
+            "title": "Is Recovered",
+            "description": "Applied after an outage, not live"
+          },
+          "executed_at": { "type": "string", "format": "date-time", "title": "Executed At" }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "order_id",
+          "position_id",
+          "position_side",
+          "action",
+          "order_type",
+          "price",
+          "quantity",
+          "liquidity",
+          "fee",
+          "realized_pnl",
+          "is_recovered",
+          "executed_at"
+        ],
+        "title": "TradeOut"
+      }
+    },
+    "securitySchemes": {
+      "APIKeyHeader": {
+        "type": "apiKey",
+        "description": "An account's API key, or the admin key",
+        "in": "header",
+        "name": "X-API-Key"
+      }
+    }
+  }
+}

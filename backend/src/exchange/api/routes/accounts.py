@@ -1,5 +1,7 @@
 """One account: its state, orders and history. An account key reaches only its own account."""
 
+from datetime import timedelta
+from enum import StrEnum
 from typing import Annotated
 from uuid import UUID
 
@@ -33,7 +35,19 @@ from exchange.api.schemas import (
     TradeOut,
 )
 from exchange.services.orders import NewOrder
-from exchange.services.types import OrderStatus, OrderType, PositionSide, PositionStatus
+from exchange.services.types import Interval, OrderStatus, OrderType, PositionSide, PositionStatus
+
+
+class EquityInterval(StrEnum):
+    M5 = "5m"
+    H1 = "1h"
+    D1 = "1d"
+
+    @property
+    def step(self) -> timedelta | None:
+        """Snapshots are saved every 5 minutes, so the shortest interval needs no selection."""
+        return None if self is EquityInterval.M5 else Interval(self.value).duration
+
 
 router = APIRouter(responses=describe("invalid_api_key", "invalid_request"))
 account = APIRouter(prefix="/accounts/{account_id}", responses=describe("not_found"))
@@ -113,7 +127,7 @@ async def get_order(account_id: AccountId, order_id: UUID, parts: Parts) -> Orde
     order, trades = await parts.account_queries.order(account_id, order_id)
     return OrderDetailsOut(
         **OrderOut.model_validate(order).model_dump(),
-        trades=[TradeOut.model_validate(trade) for trade in trades],
+        trades=[TradeOut.build(trade) for trade in trades],
     )
 
 
@@ -157,8 +171,8 @@ async def list_trades(
         found = await tx.trading.list_trades(
             account_id, limit=limit + 1, after=read_page_key(cursor)
         )
-    page, following = cut_page(found, limit, lambda trade: (trade.executed_at, trade.id))
-    return Page(items=[TradeOut.model_validate(row) for row in page], next_cursor=following)
+    page, following = cut_page(found, limit, lambda saved: (saved.trade.executed_at, saved.id))
+    return Page(items=[TradeOut.build(row) for row in page], next_cursor=following)
 
 
 @account.get("/ledger", tags=["History"], summary="Every balance change, newest first")
@@ -177,6 +191,9 @@ async def list_ledger(
 async def list_equity(
     account_id: AccountId,
     parts: Parts,
+    interval: Annotated[
+        EquityInterval, Query(description="The last value of each interval. `5m` returns all")
+    ] = EquityInterval.M5,
     start: Start = None,
     end: End = None,
     limit: Limit = 100,
@@ -184,7 +201,9 @@ async def list_equity(
 ) -> Page[EquityOut]:
     start = read_time_cursor(cursor) or start
     async with parts.storage.read() as tx:
-        found = await tx.trading.list_equity(account_id, start=start, end=end, limit=limit)
+        found = await tx.trading.list_equity(
+            account_id, start=start, end=end, limit=limit, step=interval.step
+        )
     return time_page(found, EquityOut, lambda snapshot: snapshot.time, limit, start)
 
 

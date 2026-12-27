@@ -2,7 +2,7 @@
 
 A simulated BTC futures exchange: real Binance market data, fake money. Python backend, Postgres, Next.js dashboard. AI agents will be a separate service later.
 
-**Status:** the backend is built (stages 1 to 7 in `docs/tasks.md`). The dashboard and the installation on the Windows PC are not started. Do not start them until the user says so.
+**Status:** the backend and the dashboard are built (stages 1 to 8 in `docs/tasks.md`). The installation on the Windows PC is not started. Do not start it until the user says so.
 
 ## Read first
 
@@ -13,6 +13,7 @@ A simulated BTC futures exchange: real Binance market data, fake money. Python b
 | Tables or queries | `backend/docs/data-model.md` |
 | Orders, positions, money | `backend/docs/trading-rules.md` |
 | Endpoints, WebSocket, dashboard data | `backend/docs/api.md` |
+| The dashboard | `frontend/README.md` |
 
 These files are the source of truth. If code has to differ from them, update the file in the same change and tell the user. `docs/decisions.md` and `backend/docs/diagrams.drawio` are history: do not update them.
 
@@ -28,17 +29,19 @@ These files are the source of truth. If code has to differ from them, update the
 - `api`, `engine` and `history_loader` never import each other, `adapters` or `domain`. They use `services`, and take domain types from `services/types.py`.
 - Read the time once per decision, through the `Clock` interface. Engine tests use a clock that moves on every reading.
 - All times are UTC.
-- API keys and `.env` never go into code, git, logs or the browser.
+- API keys and `.env` never go into code, git, logs or the browser. The one exception is a new account key, which the dashboard shows once.
+- Every route handler of the dashboard calls the guard (`frontend/src/server/guard.ts`) before anything else. There is no login, so this is what keeps other websites out.
 
 ## Commands
 
-See `backend/README.md`. All checks must pass before a change is finished.
+See `backend/README.md` and `frontend/README.md`. All checks must pass before a change is finished.
 
 ## Working here
 
 - Check a library's current docs before writing code that uses it.
 - Database tests run against a real Postgres, not a mock.
 - Change the schema only through an Alembic migration.
+- After a change to the API, run `npm run api-types` in `frontend/`.
 - Put backend docs in `backend/docs/`, and docs about the whole project in `docs/`.
 - Draw diagrams in Mermaid, inside the Markdown files.
 - Ask before adding a new service, a new data store or a new persistent dependency. Redis was considered and rejected.

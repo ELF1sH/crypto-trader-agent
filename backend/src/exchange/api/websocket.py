@@ -346,7 +346,7 @@ class Hub:
             channel,
             [
                 *(("order_updated", OrderOut.model_validate(row)) for row in reversed(orders)),
-                *(("trade_created", TradeOut.model_validate(row)) for row in reversed(trades)),
+                *(("trade_created", TradeOut.build(row)) for row in reversed(trades)),
                 *(("position_updated", PositionOut.model_validate(r)) for r in reversed(positions)),
                 ("balance_updated", AccountOut.build(summary)),
             ],
@@ -358,7 +358,7 @@ class Hub:
             return
         async with self._parts.storage.read() as tx:
             trades = await tx.trading.list_trades(account_id, limit=MANY, recovered_since=since)
-        rows = [TradeOut.model_validate(trade) for trade in reversed(trades)]
+        rows = [TradeOut.build(trade) for trade in reversed(trades)]
         self._broadcast(channel, [("recovery_finished", rows)])
 
 

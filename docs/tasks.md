@@ -2,7 +2,7 @@
 
 Build order for this phase. Each task ends with something that can be checked. IDs in brackets point to [requirements](requirements.md).
 
-**Status:** stages 1 to 7 were built on 2026-12-27 on the owner's Mac. A ticked task has passed its check. An open one says what is still missing. Stages 0, 8 and 9 have not been started, and wait for the owner.
+**Status:** stages 1 to 8 were built on 2026-12-27 on the owner's Mac. A ticked task has passed its check. An open one says what is still missing. Stages 0 and 9 have not been started, and wait for the owner.
 
 Tasks inside a stage are in order. Stages 3 and 4 can run at the same time.
 
@@ -19,9 +19,8 @@ Tasks inside a stage are in order. Stages 3 and 4 can run at the same time.
   *Done when:* all checks pass on an empty project, and a forbidden import makes them fail.
 - [x] **1.2 Docker Compose.** Postgres, API and engine containers, `.env.example`, health checks. [O1, O4]
   *Done when:* one command starts everything, and the health checks are green.
-- [ ] **1.3 Checks on every push.** [Q4]
+- [x] **1.3 Checks on every push.** [Q4]
   *Done when:* a push runs linting, types, import rules and tests against a real Postgres.
-  *Still open:* the workflow is written, and the same checks pass locally. It has not run on GitHub yet.
 
 ## Stage 2. Trading rules and database
 
@@ -89,13 +88,14 @@ Needs stage 3 and tasks 4.1-4.2.
 
 ## Stage 8. Dashboard
 
-- [ ] **8.1 Next.js project.** Server-side connection to the API, live updates to the browser, `Origin` check. [A2, A3]
+- [x] **8.1 Next.js project.** Server-side connection to the API, live updates to the browser, `Origin` check. [A2, A3]
   *Done when:* live prices show in the browser, the admin key appears nowhere in what the browser receives, and a request from another site is refused.
 - [ ] **8.2 Market page.** Chart, indicators, market stats, data health. [D1, D2, D7]
   *Done when:* it stays correct for an hour, including a restart of the API.
-- [ ] **8.3 Account pages.** Positions, orders, history, balance chart, management, comparison. [D3, D5, D6]
+  *Still open:* it came back by itself after a restart of the API and of the engine. The full hour has not been run yet.
+- [x] **8.3 Account pages.** Positions, orders, history, balance chart, management, comparison. [D3, D5, D6]
   *Done when:* everything the API offers for accounts can be done here.
-- [ ] **8.4 Order form.** [D4]
+- [x] **8.4 Order form.** [D4]
   *Done when:* every order type can be placed and cancelled, and rejections show a clear reason.
 
 ## Stage 9. Going live on the PC
