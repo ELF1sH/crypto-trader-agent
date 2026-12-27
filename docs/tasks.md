@@ -90,9 +90,9 @@ Needs stage 3 and tasks 4.1-4.2.
 
 - [x] **8.1 Next.js project.** Server-side connection to the API, live updates to the browser, `Origin` check. [A2, A3]
   *Done when:* live prices show in the browser, the admin key appears nowhere in what the browser receives, and a request from another site is refused.
-- [ ] **8.2 Market page.** Chart, indicators, market stats, data health. [D1, D2, D7]
+- [x] **8.2 Market page.** Chart, indicators, market stats, data health. [D1, D2, D7]
   *Done when:* it stays correct for an hour, including a restart of the API.
-  *Still open:* it came back by itself after a restart of the API and of the engine. The full hour has not been run yet.
+  *Checked:* for 61 minutes, no wrong price was shown as live, and at the end every candle matched the API. The screen was off for 8 of those minutes, so the page paused, then came back by itself.
 - [x] **8.3 Account pages.** Positions, orders, history, balance chart, management, comparison. [D3, D5, D6]
   *Done when:* everything the API offers for accounts can be done here.
 - [x] **8.4 Order form.** [D4]
