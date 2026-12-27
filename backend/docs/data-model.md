@@ -239,9 +239,9 @@ erDiagram
 | `candles_1m` | Longer candles and indicators are calculated from this table, not stored |
 | `mark_candles_1m` | Needed to replay liquidations after an outage |
 | `funding_rates` | Binance reports the time a few milliseconds late, so it is rounded down to the second. Otherwise the same payment from two sources could be saved twice. `mark_price` is empty where Binance has none, as in the oldest rows |
-| `market_metrics_5m` | Long/short ratios: top traders by account, top traders by position, all accounts, and taker buy/sell volume. A metric that is missing at the source is saved as empty, never as zero |
+| `market_metrics_5m` | Long/short ratios: top traders by account, top traders by position, all accounts, and taker buy/sell volume. A metric that is missing at the source is saved as empty, never as zero, and filled in if it appears later. A ratio of 10,000 or more is saved as empty too, because it means there was almost nothing to divide by |
 | `order_book_snapshots` | `bids` and `asks` are lists of `[price, quantity]`, best price first. Values are strings, to keep them exact |
-| `engine_checkpoints` | How far each task got. One row per data task, plus `trading`: the last minute in which orders and positions were fully processed |
+| `engine_checkpoints` | How far each task got. One row per data task, plus two for trading. `trading` is the last minute in which orders and positions were fully processed. `funding_charges` is the last funding time that was charged |
 | `fear_greed` | Covers the whole crypto market, so it has no instrument |
 
 ## 4. Rules the database enforces
@@ -254,7 +254,8 @@ erDiagram
 | 4 | No duplicate market data | Primary keys on instrument and time |
 | 5 | A balance is never negative | Check constraint |
 | 6 | Quantities and prices are positive, and leverage is within limits | Check constraints. A closed position may have quantity zero |
-| 7 | Trades and ledger entries are never changed | The application's database user has no right to update or delete them |
+| 7 | Trades and ledger entries are never changed | The application's database user has no right to update or delete them. It has no right to delete rows in any table |
+| 8 | A limit price belongs only to limit orders, and a trigger price only to stop-loss and take-profit orders | Check constraints |
 
 Rules the code enforces, covered by tests:
 

@@ -1,0 +1,86 @@
+# The whole exchange: docker compose up -d --build
+# Settings come from .env. Copy .env.example first.
+name: crypto-trader
+
+x-backend: &backend
+  build: ./backend
+  image: crypto-trader-backend
+  init: true
+  environment: &settings
+    DATABASE_URL: postgresql+asyncpg://exchange_app:${APP_DB_PASSWORD:?set it in .env}@postgres:5432/exchange
+    LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  logging: &logging
+    driver: json-file
+    options: { max-size: 20m, max-file: "5" }
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: exchange_owner
+      POSTGRES_PASSWORD: ${OWNER_DB_PASSWORD:?set it in .env}
+      POSTGRES_DB: exchange
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set it in .env}
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ./backend/docker/create-app-role.sh:/docker-entrypoint-initdb.d/create-app-role.sh:ro
+    healthcheck:
+      # Over TCP, because the temporary server that sets up a new database does not listen there.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U exchange_owner -d exchange"]
+      interval: 5s
+      retries: 20
+    shm_size: 256m
+    logging: *logging
+
+  migrate:
+    <<: *backend
+    command: alembic upgrade head
+    environment:
+      MIGRATION_DATABASE_URL: postgresql+asyncpg://exchange_owner:${OWNER_DB_PASSWORD:?set it in .env}@postgres:5432/exchange
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *backend
+    restart: unless-stopped
+    environment:
+      <<: *settings
+      ADMIN_API_KEY: ${ADMIN_API_KEY:?set it in .env}
+    ports: ["${API_ADDRESS:-127.0.0.1}:${API_PORT:-8000}:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request as r; r.urlopen("http://127.0.0.1:8000/api/v1/health", timeout=4)
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+
+  engine:
+    <<: *backend
+    command: python -m exchange.engine
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-m", "exchange.engine.health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # Run once: docker compose run --rm history-loader
+  history-loader:
+    <<: *backend
+    command: python -m exchange.history_loader
+    profiles: [tools]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  postgres:

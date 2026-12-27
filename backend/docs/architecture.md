@@ -67,10 +67,11 @@ Notifications only say that something changed. The data itself is always read fr
 | Channel | From → to | Content |
 |---|---|---|
 | `order_created` | API → engine | Order ID |
-| `order_cancelled` | API → engine | Order ID |
-| `account_updated` | Engine or API → API | Account ID, and the IDs of changed orders and positions |
+| `order_cancelled` | API → engine | Order ID and account ID |
+| `account_updated` | Engine or API → API | Account ID, and the IDs of changed orders, positions and trades. A large change is split into several notifications |
+| `recovery_finished` | Engine → API | Account ID, and the time from which its recovered trades count |
 | `candle_saved` | Engine → API | Instrument and candle time |
-| `engine_status` | Engine → API | `live`, `stale` or `recovering` |
+| `engine_status` | Engine → API | `live`, `stale` or `recovering`. Sent on every change and repeated once a second, so the API notices when the engine is gone |
 | `market_tick` | Engine → API | Last price, mark price and 20-level book, about once a second |
 
 - Postgres delivers a notification only when its transaction commits, so a reader never sees half-saved data.
@@ -153,16 +154,17 @@ flowchart LR
 Rules:
 
 - **Progress.** Each task records how far it got in `engine_checkpoints`, together with the data it saved.
-- **No duplicates.** Inserts skip rows that already exist.
-- **Gap check.** On every restart and once an hour, the engine looks for missing rows and downloads them. It covers every table except `order_book_snapshots`.
-- **History sources.** Archives cover candles from 31 Dec 2019, mark price candles and funding from Jan 2020, and open interest and ratios from Sep 2020. REST adds candles and funding from Sep 2019 and mark price candles from Dec 2019. Archive checksums are verified.
+- **No duplicates.** Inserts skip rows that already exist. Only values that are still empty are filled in later.
+- **Gap check.** On every restart and once an hour, the engine looks for missing rows and downloads them. It covers every table except `order_book_snapshots`. A minute that Binance itself does not have is asked for once and then remembered until the engine restarts.
+- **History sources.** Archives cover candles and mark price candles from Jan 2020, and open interest and ratios from Sep 2020. REST adds earlier candles, the current month, and all funding rates since Sep 2019. Funding archives are not used, because they have no mark price. Archive checksums are verified.
 - **Long outages.** Binance REST gives open interest and ratios for only about the last month. After a longer outage, run the history loader again.
 
 ### Binance facts, tested on 2026-12-27
 
 - REST allows 2,400 request weight a minute. The client tracks its use and slows down before the limit.
 - WebSocket addresses are split. `wss://fstream.binance.com/public` sent the order book and best bid/ask. `/market` sent trades, candles and mark price. The old address without a path silently sent no trades, candles or mark price, so the client must treat a silent stream as an error.
-- Archives are at `https://data.binance.vision`.
+- Archives are at `https://data.binance.vision`. The files with open interest and ratios are not sorted, and some rows appear twice.
+- REST stamps the taker buy/sell ratio with the start of its 5 minutes, although it selects it by the end. The archives, and all other ratios, use the end for both. The client moves the REST value, so both sources agree.
 - All of this was tested from the Mac, not from the Windows PC.
 
 ## 4. Outage recovery
@@ -197,6 +199,10 @@ flowchart TD
 
 - **Why this order.** If one minute reached both the stop-loss and the take-profit, we cannot know which came first, so we assume the worse one. Stop-loss comes before liquidation because the price normally passes it first.
 - **Nothing is applied twice.** Each minute and its checkpoint are saved together. If the engine stops during recovery, it continues from the last saved minute. The database also refuses a second funding charge for the same position and time.
+- **An idle exchange.** Without open positions and waiting orders there is nothing to replay, so the missed minutes are skipped at once.
+- **Short interruptions.** The order book and the mark price arrive at least every second. If they pause for more than 3 seconds, a price may have been missed, so the affected minutes are checked again once they have finished, the same way as in a recovery. Trading goes on meanwhile.
+- **Minutes without candles.** If Binance answers but still has no candle 10 minutes later, the minute does not exist. It is skipped with a warning.
+- **A broken account.** If a trading rule would be broken for one account, nothing of it is saved, the error is logged, and the other accounts go on.
 - **The last minutes.** Minutes that finish during recovery are replayed too. The minute in which live prices come back is checked again once it has finished, so a price reached just before the reconnection is not missed.
 
 ## 5. Code structure
@@ -238,7 +244,8 @@ backend/
     api/              FastAPI routes, WebSocket, API key check
     engine/           live loop, live prices in memory, schedule
     history_loader/   one-time command
-    services/         trading, accounts, market data, recovery, interfaces
+    services/         trading and recovery, accounts, orders, market data, history, queries,
+                      interfaces (ports.py), events
     domain/           fills, fees, margin, liquidation, positions, indicators
     adapters/
       db/             SQLAlchemy tables and queries
@@ -247,14 +254,17 @@ backend/
       fear_greed/     REST
     bootstrap.py
     config.py
+    log_setup.py
   migrations/
   tests/
     unit/             domain and services, no database or network
     integration/      adapters against a real Postgres and recorded Binance responses
     api/              full requests, including account isolation
   docs/
+  docker/             creates the application's database user
   pyproject.toml
   Dockerfile
+  compose.test.yaml   a Postgres for the tests
 ```
 
 Rules, checked automatically on every push:
@@ -262,7 +272,7 @@ Rules, checked automatically on every push:
 1. Only the arrows above are allowed. Any other import fails the check.
 2. `domain` never touches the database, the network or the system clock. It gets values and returns results.
 3. `services` never mention FastAPI, SQLAlchemy or Binance.
-4. `api`, `engine` and `history_loader` never import each other. They share code only through `services`.
+4. `api`, `engine` and `history_loader` never import each other. They share code only through `services`. They import domain types from `services/types.py`, not from `domain`.
 5. Another exchange means a new adapter. Another Binance futures asset means a new row in `instruments`. The trading rules do not change.
 
 ## 6. Tools
@@ -276,18 +286,20 @@ Rules, checked automatically on every push:
 | Dependencies | uv |
 | Linting and formatting | Ruff |
 | Import rules | import-linter (`layers` and `forbidden` contracts) |
-| Type checking | A strict type checker, mypy or Pyright. Chosen in the first backend task |
-| Tests | pytest, with a real Postgres for database tests |
+| Type checking | mypy, in strict mode |
+| Tests | pytest and Hypothesis, with a real Postgres for database tests |
+| Runtime | Python 3.14, PostgreSQL 18 |
 | Dashboard | Next.js with TypeScript |
 
-FastAPI, SQLAlchemy, asyncpg, import-linter and Next.js were checked against their current docs on 2026-12-27 for the features used here. Versions are pinned when the project is set up. Check the current docs again before writing code against any of these tools.
+The tools were checked against their current docs on 2026-12-27 for the features used here. Versions are pinned in `backend/uv.lock`. Check the current docs again before writing code against any of these tools.
 
 ## 7. Configuration and operations
 
 - **Configuration** comes from environment variables, listed in a committed `.env.example`. The real `.env` is never committed.
 - **Admin key.** The same value is set for the API and for the Next.js server.
-- **Containers** restart automatically. Migrations run before the API and the engine start.
-- **Health.** The API and the engine each have a health check for Docker. The engine is unhealthy if its main loop stops, not when Binance is down, because a restart would not fix that.
+- **Containers** restart automatically. Migrations run in a short-lived container before the API and the engine start.
+- **Database users.** Migrations run as the owner. The API and the engine use `exchange_app`, which cannot delete anything or change past trades.
+- **Health.** The API and the engine each have a health check for Docker. The engine is unhealthy if its main loop stops, not when Binance is down, because a restart would not fix that. The loop writes the time to a file, and the check allows 2 minutes of silence.
 - **Logs** are structured JSON, with order and account IDs. API keys are never logged.
 - **Backups** run once a night and contain the whole database. They are written with `pg_dump` to a normal folder on the PC, outside Docker. Only one backup is kept: the new one is written to a temporary file first, and replaces the old one only after it has finished and can be read. If a backup fails, the old one stays and the error is logged.
 - **Time.** Everything is stored and sent in UTC. The PC's clock must be synchronized, because the 10-second limit depends on it.

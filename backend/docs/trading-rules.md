@@ -16,7 +16,7 @@ Rates and limits come from the `instruments` table. BTCUSDT values are in the [d
 | `M` | Margin set aside for the position |
 | `mmr` | Maintenance margin rate, 0.4% |
 
-**Rounding.** All amounts are calculated with exact decimals and saved with 8 decimal places, rounding half to even. Liquidation prices are rounded to the price step, toward the entry price.
+**Rounding.** All amounts are calculated with exact decimals and saved with 8 decimal places, rounding half to even. Liquidation prices are rounded to the price step: up for a long, down for a short, so the position is never liquidated too late.
 
 **Which side of the book an order uses:**
 
@@ -71,7 +71,7 @@ sequenceDiagram
 | `insufficient_balance` | The free balance does not cover margin and fees |
 | `no_open_position` | A closing order has no open position on that side |
 | `trigger_already_reached` | A stop-loss or take-profit would fire immediately |
-| `prices_stale` | Prices went stale after the API accepted the order |
+| `prices_stale` | Prices went stale after the API accepted the order, or the side of the book it needs is empty |
 | `engine_offline` | The order was still pending when the engine came back after an outage |
 
 **Safety**
@@ -94,7 +94,8 @@ sequenceDiagram
 - **Trades.** Each book level used becomes one trade.
 - **Large orders.** The engine sees 20 levels. If they are not enough, the rest of a market order is cancelled. A stop-loss or take-profit continues on the next book update, without waiting for its trigger again.
 - **Waiting limit orders** fill up to the quantity shown in the book at the limit price or better. The rest keeps waiting.
-- **Triggers.** A long's stop-loss fires at or below its trigger, and its take-profit at or above. For a short it is the other way round.
+- **Triggers.** A long's stop-loss fires at or below its trigger, and its take-profit at or above. For a short it is the other way round. Every price since the previous check counts, so a price that was reached for only a moment still fires.
+- **New orders** never react to a price from before the engine accepted them.
 - **Closing orders never reverse a position.** If an order is larger than what is left of the position, only what is left is closed and the rest is cancelled.
 - **Several at once.** If one price update reaches several things on an account, they are handled in this order: stop-loss, liquidation, take-profit, limit orders.
 
@@ -113,7 +114,7 @@ new entry price    = (E × Q + P × q) / (Q + q)
 reserved for the waiting part = limit price × waiting quantity × (1 / L + maker fee rate)
 ```
 
-As the order fills, the reservation turns into margin and fees. Cancelling the order releases it.
+As the order fills, the reservation turns into margin and fees. The released amount minus the fee becomes the margin exactly, so rounding can never overdraw the account. Cancelling the order releases it.
 
 ## 5. Closing a position
 
@@ -125,7 +126,7 @@ margin freed  = M × q / Q
 
 - The profit or loss and the fee are booked as separate ledger entries. The entry price does not change on a partial close.
 - When the quantity reaches zero, the position is `closed` and all its waiting closing orders are cancelled.
-- **A loss cannot exceed the margin.** If the loss plus the fee would be more than the margin freed, the position is liquidated instead. This can only happen when the price jumps past the liquidation price.
+- **A loss cannot exceed the margin.** If the loss plus the fee would be more than the margin freed, the position is liquidated instead. This applies to partial closes too. It can only happen when the price jumps past the liquidation price.
 
 ## 6. Balance and equity
 
@@ -145,7 +146,7 @@ payment = Mark at the funding time × Q × funding rate
 ```
 
 - If the rate is positive, longs pay and shorts receive. If it is negative, the other way round.
-- It applies to positions that were open at the funding time, with the quantity they had at that moment.
+- It applies to positions that were open at the funding time, with the quantity they had at that moment. Binance publishes the rate a little later. A position that was closed in between still pays or receives, from the free balance.
 - Funding times come from Binance. For BTCUSDT they are currently every 8 hours.
 - A payment is taken from the free balance first. If that is not enough, the rest comes out of the position's margin, and its liquidation price is recalculated. It never takes more than both together.
 
@@ -177,7 +178,8 @@ The steps are in [architecture, section 4](architecture.md#4-outage-recovery). E
 - Normal fees apply: taker for stop-loss and take-profit, maker for limit orders.
 - Orders fill completely, because the past order book is not known. No extra price loss is added.
 - A stop-loss or take-profit that was already partly filled closes the rest at the first missed minute's opening price.
-- An order placed, or a position opened, during a minute is checked from the next minute on.
+- An order placed, or a position opened or changed, during a minute is checked from the next minute on.
+- Recovered trades get the last moment of their minute as their time.
 - If funding has no mark price, the opening price of that minute's mark price candle is used.
 - Every trade from recovery is marked `is_recovered`.
 - **The minute in which live prices came back** is checked the same way once it has finished, but only for orders and positions that existed before it started. This catches a price that was reached just before the reconnection.
@@ -266,4 +268,5 @@ An account with 10,000 USDT and 20x leverage.
 | Our orders do not affect the real book, so two orders can use the same quantity | Each quantity can be used once |
 | A waiting limit order fills as soon as the price is reached | It waits in a queue behind earlier orders at the same price |
 | 20 book levels | The whole book |
+| Prices and the order book arrive on separate streams, and the book can be up to about 0.2 seconds behind. In a fast move, a stop-loss may fill at the price from just before the move | The order meets the book of that exact moment, so such a fill is usually a little worse |
 | Regular-user fees | Discounts for volume and for paying in BNB |
