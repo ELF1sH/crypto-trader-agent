@@ -28,6 +28,13 @@ def average_entry_price(
     return to_amount(total / (quantity + fill_quantity))
 
 
+def average_leverage(
+    leverage: Decimal, value: Decimal, fill_leverage: int, fill_value: Decimal
+) -> Decimal:
+    """Leverage of a position after a fill. Each value counts with the margin it needed."""
+    return to_amount((value + fill_value) / (value / leverage + fill_value / fill_leverage))
+
+
 def profit(side: PositionSide, entry_price: Decimal, price: Decimal, quantity: Decimal) -> Decimal:
     difference = price - entry_price if side is PositionSide.LONG else entry_price - price
     return to_amount(difference * quantity)

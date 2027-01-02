@@ -54,7 +54,6 @@ def make_position(status: PositionStatus) -> Position:
         account_id=new_id(),
         instrument_id=1,
         side=PositionSide.LONG,
-        leverage=20,
         opened_at=NOW,
         changed_at=NOW,
         status=status,

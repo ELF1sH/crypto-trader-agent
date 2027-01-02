@@ -22,7 +22,6 @@ def to_account(row: AccountRow) -> Account:
         id=row.id,
         name=row.name,
         status=row.status,
-        leverage=row.leverage,
         starting_balance=row.starting_balance,
         balance=row.balance,
         last_reset_at=row.last_reset_at,
@@ -34,7 +33,6 @@ def to_account(row: AccountRow) -> Account:
 def fill_account(row: AccountRow, account: Account) -> None:
     row.name = account.name
     row.status = account.status
-    row.leverage = account.leverage
     row.starting_balance = account.starting_balance
     row.balance = account.balance
     row.last_reset_at = account.last_reset_at
@@ -54,6 +52,7 @@ def to_order(row: OrderRow) -> Order:
         type=row.type,
         status=row.status,
         quantity=row.quantity,
+        leverage=row.leverage,
         filled_quantity=row.filled_quantity,
         limit_price=row.limit_price,
         trigger_price=row.trigger_price,
@@ -74,6 +73,7 @@ def fill_order(row: OrderRow, order: Order) -> None:
     row.type = order.type
     row.status = order.status
     row.quantity = order.quantity
+    row.leverage = order.leverage
     row.filled_quantity = order.filled_quantity
     row.limit_price = order.limit_price
     row.trigger_price = order.trigger_price

@@ -288,26 +288,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/v1/accounts/{account_id}/leverage": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    /**
-     * Change leverage
-     * @description Only while the account has no open positions and no unfinished orders.
-     */
-    put: operations["change_leverage_api_v1_accounts__account_id__leverage_put"];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/v1/accounts/{account_id}/orders": {
     parameters: {
       query?: never;
@@ -509,12 +489,6 @@ export interface components {
        * @example 0.01
        */
       starting_balance: string;
-      /**
-       * Leverage
-       * @description From 1 to 20
-       * @default 20
-       */
-      leverage: number;
     };
     /** AccountOut */
     AccountOut: {
@@ -526,8 +500,6 @@ export interface components {
       /** Name */
       name: string;
       status: components["schemas"]["AccountStatus"];
-      /** Leverage */
-      leverage: number;
       /**
        * Starting Balance
        * @example 100000.1
@@ -869,14 +841,6 @@ export interface components {
      */
     LedgerEntryType: "deposit" | "fee" | "realized_pnl" | "funding" | "reset";
     Level: [string, string];
-    /** LeverageIn */
-    LeverageIn: {
-      /**
-       * Leverage
-       * @description From 1 to 20
-       */
-      leverage: number;
-    };
     /**
      * Liquidity
      * @enum {string}
@@ -988,6 +952,11 @@ export interface components {
        */
       quantity: string;
       /**
+       * Leverage
+       * @description Empty for closing orders
+       */
+      leverage: number | null;
+      /**
        * Filled Quantity
        * @example 100000.1
        */
@@ -1020,6 +989,7 @@ export interface components {
      * @example {
      *       "action": "open",
      *       "client_order_id": "my-order-42",
+     *       "leverage": 5,
      *       "limit_price": "99500.00",
      *       "position_side": "long",
      *       "quantity": "0.010",
@@ -1038,6 +1008,11 @@ export interface components {
        * @example 0.01
        */
       quantity: string;
+      /**
+       * Leverage
+       * @description Required for `open`, and only for it. From 1 to 20
+       */
+      leverage?: number | null;
       /**
        * Limit Price
        * @description Only for `limit`
@@ -1079,6 +1054,11 @@ export interface components {
        * @example 100000.1
        */
       quantity: string;
+      /**
+       * Leverage
+       * @description Empty for closing orders
+       */
+      leverage: number | null;
       /**
        * Filled Quantity
        * @example 100000.1
@@ -1225,8 +1205,12 @@ export interface components {
        * @example 100000.1
        */
       entry_price: string;
-      /** Leverage */
-      leverage: number;
+      /**
+       * Leverage
+       * @description Average of the orders that opened it
+       * @example 100000.1
+       */
+      leverage: string;
       /**
        * Margin
        * @example 100000.1
@@ -2419,68 +2403,6 @@ export interface operations {
       };
       /** @description `invalid_api_key` */
       401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorOut"];
-        };
-      };
-      /** @description `invalid_request` */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorOut"];
-        };
-      };
-    };
-  };
-  change_leverage_api_v1_accounts__account_id__leverage_put: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        account_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["LeverageIn"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["AccountOut"];
-        };
-      };
-      /** @description `invalid_api_key` */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorOut"];
-        };
-      };
-      /** @description `not_found` */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorOut"];
-        };
-      };
-      /** @description `account_not_empty`, `account_closed` */
-      409: {
         headers: {
           [name: string]: unknown;
         };

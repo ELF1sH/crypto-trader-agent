@@ -57,6 +57,68 @@ def test_liquidation_loses_the_margin_and_nothing_else() -> None:
     assert (order.type, order.status) == (OrderType.LIQUIDATION, OrderStatus.FILLED)
 
 
+def test_orders_with_different_leverage_share_one_margin() -> None:
+    """docs/trading-rules.md, section 13, last point."""
+    trading = make_account()
+    submit(trading, "market", "0.1", "100000", leverage=5)
+    position = only_position(trading)
+    assert (position.leverage, position.margin) == (D(5), D(2000))
+
+    submit(trading, "market", "0.1", "98000", leverage=20)
+    assert only_position(trading) is position
+    assert (position.entry_price, position.margin) == (D(99000), D(2490))
+    assert position.leverage == D("7.95180723")
+    assert position.liquidation_price == D("86897.60")
+    assert trading.free_balance == D(10000) - D("9.90") - D(2490)
+
+
+def test_closing_and_funding_do_not_change_the_leverage() -> None:
+    trading = make_account(balance="2510")
+    submit(trading, "market", "0.1", "100000", leverage=5)
+    submit(trading, "market", "0.1", "100000", leverage=20)
+    position = only_position(trading)
+    assert trading.free_balance == D(0)
+    trading.charge_funding(position, position.quantity, D("0.001"), D(100000), NOW, BTC, NOW)
+    assert (position.margin, position.leverage) == (D(2480), D(8))
+    submit(trading, "market", "0.05", "100000", action="close")
+    assert (position.margin, position.leverage) == (D(1860), D(8))
+    submit(trading, "market", "0.15", "100000", action="close")
+    assert (position.status, position.leverage) == (PositionStatus.CLOSED, D(8))
+
+
+def test_long_and_short_keep_their_own_leverage() -> None:
+    trading = make_account()
+    submit(trading, "market", "0.1", "100000", side="long", leverage=5)
+    submit(trading, "market", "0.1", "100000", side="short", leverage=20)
+    assert {(p.side.value, p.leverage, p.margin) for p in trading.positions} == {
+        ("long", D(5), D(2000)),
+        ("short", D(20), D(500)),
+    }
+
+
+def test_a_new_position_starts_with_the_leverage_of_its_own_order() -> None:
+    trading = make_account()
+    submit(trading, "market", "0.1", "100000", leverage=20)
+    submit(trading, "market", "0.1", "100000", action="close")
+    submit(trading, "market", "0.1", "100000", leverage=3)
+    assert (only_position(trading).leverage, only_position(trading).margin) == (
+        D(3),
+        D("3333.33333333"),
+    )
+
+
+def test_waiting_limit_orders_keep_their_own_leverage() -> None:
+    trading = make_account()
+    low = submit(trading, "limit", "0.1", "100000", limit="90000", leverage=5)
+    high = submit(trading, "limit", "0.1", "100000", limit="80000", leverage=20)
+    assert (low.reserved_margin, high.reserved_margin) == (D("1801.8"), D("401.6"))
+    trading.on_market(BTC, market("90000"), NOW)
+    assert (only_position(trading).leverage, only_position(trading).margin) == (D(5), D(1800))
+    trading.on_market(BTC, market("80000", mark="85000"), NOW)
+    assert only_position(trading).margin == D(2200)
+    assert only_position(trading).leverage == D("7.72727273")
+
+
 def test_mark_price_just_before_liquidation_changes_nothing() -> None:
     trading = make_account()
     submit(trading, "market", "0.1", "100000")

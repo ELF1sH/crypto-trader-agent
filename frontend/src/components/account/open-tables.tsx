@@ -16,7 +16,13 @@ import { api, read } from "@/lib/api/client";
 import type { Account, Order, Position } from "@/lib/api/types";
 import { useChange } from "@/lib/api/use-change";
 import { Decimal } from "@/lib/decimal";
-import { formatDateTime, formatMoney, formatPrice, formatQuantity } from "@/lib/format";
+import {
+  formatDateTime,
+  formatLeverage,
+  formatMoney,
+  formatPrice,
+  formatQuantity,
+} from "@/lib/format";
 import { useExchangeStatus, useTicker } from "@/lib/live/hooks";
 import { unrealizedPnl } from "@/lib/trading/formulas";
 import { describeOrder, usePlaceOrder } from "@/lib/trading/use-place-order";
@@ -79,7 +85,7 @@ export function OpenPositions({
               return (
                 <TableRow key={position.id}>
                   <TableCell>
-                    <Side side={position.side} /> {position.leverage}x
+                    <Side side={position.side} /> {formatLeverage(position.leverage)}
                   </TableCell>
                   <TableCell className={right}>{formatQuantity(position.quantity)}</TableCell>
                   <TableCell className={right}>{formatPrice(position.entry_price)}</TableCell>
@@ -185,6 +191,7 @@ export function WaitingOrders({
               <TableHead>Order</TableHead>
               <TableHead>Side</TableHead>
               <TableHead className={right}>Price</TableHead>
+              <TableHead className={right}>Leverage</TableHead>
               <TableHead className={right}>Quantity, BTC</TableHead>
               <TableHead className={right}>Filled, BTC</TableHead>
               <TableHead className={right}>Reserved</TableHead>
@@ -202,6 +209,9 @@ export function WaitingOrders({
                 </TableCell>
                 <TableCell className={right}>
                   {formatPrice(order.limit_price ?? order.trigger_price ?? "0")}
+                </TableCell>
+                <TableCell className={right}>
+                  {order.leverage ? `${order.leverage}x` : "–"}
                 </TableCell>
                 <TableCell className={right}>{formatQuantity(order.quantity)}</TableCell>
                 <TableCell className={right}>{formatQuantity(order.filled_quantity)}</TableCell>

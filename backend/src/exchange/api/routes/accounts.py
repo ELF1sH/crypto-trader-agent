@@ -24,7 +24,6 @@ from exchange.api.schemas import (
     AccountOut,
     EquityOut,
     LedgerEntryOut,
-    LeverageIn,
     MeOut,
     OrderDetailsOut,
     OrderIn,
@@ -60,18 +59,6 @@ async def me(principal: AnyKey) -> MeOut:
 
 @account.get("", tags=["Accounts"], summary="Balance, equity and margin")
 async def get_account(account_id: AccountId, parts: Parts) -> AccountOut:
-    return AccountOut.build(await parts.accounts.summary(account_id))
-
-
-@account.put(
-    "/leverage",
-    tags=["Accounts"],
-    summary="Change leverage",
-    description="Only while the account has no open positions and no unfinished orders.",
-    responses=describe("account_not_empty", "account_closed"),
-)
-async def change_leverage(account_id: AccountId, change: LeverageIn, parts: Parts) -> AccountOut:
-    await parts.accounts.change_leverage(account_id, change.leverage)
     return AccountOut.build(await parts.accounts.summary(account_id))
 
 

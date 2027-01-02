@@ -131,11 +131,12 @@ function showResult(id: string, order: Order): void {
 export function describeOrder(
   order: Pick<
     NewOrder,
-    "position_side" | "action" | "type" | "quantity" | "limit_price" | "trigger_price"
+    "position_side" | "action" | "type" | "quantity" | "leverage" | "limit_price" | "trigger_price"
   >,
 ): string {
   const price = order.limit_price ?? order.trigger_price;
   const name = ORDER_TYPES[order.type].toLowerCase();
-  const what = `${order.action} ${order.position_side} ${formatQuantity(order.quantity)} BTC`;
+  const leverage = order.leverage ? ` at ${order.leverage}x` : "";
+  const what = `${order.action} ${order.position_side} ${formatQuantity(order.quantity)} BTC${leverage}`;
   return `${what}, ${name}${price ? ` at ${formatPrice(price)}` : ""}`;
 }

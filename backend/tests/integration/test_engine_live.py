@@ -86,10 +86,10 @@ async def test_liquidation_follows_the_mark_price(kit: EngineKit) -> None:
 
 
 async def test_accounts_do_not_affect_each_other(kit: EngineKit) -> None:
-    first, second = await kit.account(), await kit.account(leverage=10)
+    first, second = await kit.account(), await kit.account()
     async with kit.running("100000"):
         await kit.order(first, "market")
-        await kit.order(second, "market")
+        await kit.order(second, "market", leverage=10)
         kit.price("95000", mark="95000")
         await kit.settle()
     states = await kit.owner.fetch("SELECT account_id, status FROM positions")
@@ -97,6 +97,21 @@ async def test_accounts_do_not_affect_each_other(kit: EngineKit) -> None:
         first: "liquidated",
         second: "open",
     }
+
+
+async def test_leverage_is_saved_with_the_order_and_the_position(kit: EngineKit) -> None:
+    account = await kit.account()
+    async with kit.running("100000"):
+        await kit.order(account, "market", leverage=5)
+        waiting = await kit.order(account, "limit", limit="90000", leverage=20)
+    # A new engine has only what was saved, and still fills the order with its own leverage.
+    async with kit.restarted().running("90000"):
+        await kit.settle()
+    row = await kit.owner.fetchrow("SELECT leverage, margin FROM positions")
+    assert row is not None
+    assert (row["leverage"], row["margin"]) == (D("7.75510204"), D(2450))
+    saved = await kit.owner.fetchval("SELECT leverage FROM orders WHERE id = $1", waiting)
+    assert saved == 20
 
 
 async def accepted_limit(kit: EngineKit) -> tuple[UUID, UUID]:

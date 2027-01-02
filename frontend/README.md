@@ -31,6 +31,7 @@ To open it from other devices at home, set these in `.env` and start again:
 | Data health | Age and gaps of the stored data, database size, free disk space                            |
 
 - **Your own account.** Mark one account as yours, when you create it or in its settings. Orders on any other account need a confirmation, because they would mix into an agent's results. Only the browser remembers this choice.
+- **Leverage** is chosen for each opening order, from 1x to 20x. The form starts at 1x. Adding to a position with a different leverage gives the position the average of both.
 - **All times are UTC**, the same as in the API and the logs.
 - **Estimates in the order form** use the same rules as the engine, but the price can move before the order arrives. The engine's result always replaces them.
 

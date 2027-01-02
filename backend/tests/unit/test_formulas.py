@@ -24,6 +24,24 @@ def test_average_entry_price() -> None:
 
 
 @pytest.mark.parametrize(
+    ("before", "value", "fill", "fill_value", "expected"),
+    [
+        # The first fill of a position.
+        ("1", "0", 7, "10000", "7"),
+        ("20", "10000", 20, "9800", "20"),
+        ("5", "10000", 20, "10000", "8"),
+        ("20", "10000", 5, "10000", "8"),
+        ("5", "10000", 20, "9800", "7.95180723"),
+        ("1", "1000000", 20, "50", "1.00004750"),
+    ],
+)
+def test_average_leverage(
+    before: str, value: str, fill: int, fill_value: str, expected: str
+) -> None:
+    assert formulas.average_leverage(D(before), D(value), fill, D(fill_value)) == D(expected)
+
+
+@pytest.mark.parametrize(
     ("side", "price", "expected"),
     [(LONG, 101000, 200), (LONG, 99000, -200), (SHORT, 101000, -200), (SHORT, 99000, 200)],
 )

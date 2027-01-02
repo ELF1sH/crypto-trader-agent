@@ -58,6 +58,13 @@ def test_limit_order_fills_completely_at_its_price_as_maker() -> None:
     assert trade.liquidity is Liquidity.MAKER
 
 
+def test_a_recovered_limit_order_keeps_its_leverage() -> None:
+    trading = make_account()
+    submit(trading, "limit", "0.1", "100000", limit="99000", leverage=4)
+    trading.replay_minute(BTC, minute(1, ("100000", "100000", "98000")))
+    assert (only_position(trading).leverage, only_position(trading).margin) == (D(4), D(2475))
+
+
 def test_the_worse_result_wins_when_a_minute_reaches_both() -> None:
     trading = make_account()
     submit(trading, "market", "0.1", "100000")

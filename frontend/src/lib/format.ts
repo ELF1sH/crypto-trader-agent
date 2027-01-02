@@ -27,6 +27,8 @@ export function formatNumber(value: Amount, style: NumberStyle = {}): string {
 export const formatMoney = (value: Amount, signed = false) => formatNumber(value, { signed });
 export const formatPrice = (value: Amount) => formatNumber(value, { digits: 1 });
 export const formatQuantity = (value: Amount) => formatNumber(value, { digits: 8, short: true });
+export const formatLeverage = (value: Amount) =>
+  `${formatNumber(value, { digits: 2, short: true })}x`;
 export const formatPercent = (share: Amount, { digits = 2, signed = false }: NumberStyle = {}) =>
   `${formatNumber(new Decimal(share).mul(100), { digits, signed })}%`;
 

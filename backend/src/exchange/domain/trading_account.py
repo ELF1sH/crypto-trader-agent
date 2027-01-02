@@ -219,14 +219,14 @@ class TradingAccount:
         if order.type is OrderType.LIMIT:
             waiting = order.quantity - sum((f.quantity for f in fills), ZERO)
             reserve = self._reserve(order, waiting, instrument)
-        cost = sum((sum(self._open_cost(fill, instrument)) for fill in fills), ZERO)
+        cost = sum((sum(self._open_cost(order, fill, instrument)) for fill in fills), ZERO)
         if cost + reserve > self.free_balance:
             self.reject(order, RejectReason.INSUFFICIENT_BALANCE, now)
             return
 
         order.accept(now)
         for fill in fills:
-            margin, fee = self._open_cost(fill, instrument)
+            margin, fee = self._open_cost(order, fill, instrument)
             self._open(order, fill, margin, fee, instrument, now, recovered=False)
         if order.is_active:
             if order.type is OrderType.LIMIT:
@@ -369,8 +369,10 @@ class TradingAccount:
 
     # --- Changing positions ----------------------------------------------------------------
 
-    def _open_cost(self, fill: Fill, instrument: Instrument) -> tuple[Decimal, Decimal]:
-        margin = formulas.initial_margin(fill.price, fill.quantity, self.account.leverage)
+    def _open_cost(
+        self, order: Order, fill: Fill, instrument: Instrument
+    ) -> tuple[Decimal, Decimal]:
+        margin = formulas.initial_margin(fill.price, fill.quantity, self._leverage_of(order))
         fee = formulas.trade_fee(fill.price, fill.quantity, instrument.fee_rate(fill.liquidity))
         return margin, fee
 
@@ -392,11 +394,16 @@ class TradingAccount:
                 account_id=self.account.id,
                 instrument_id=order.instrument_id,
                 side=order.position_side,
-                leverage=self.account.leverage,
                 opened_at=now,
                 changed_at=now,
             )
             self._positions[order.instrument_id, order.position_side] = position
+        position.leverage = formulas.average_leverage(
+            position.leverage,
+            position.entry_price * position.quantity,
+            self._leverage_of(order),
+            fill.price * fill.quantity,
+        )
         position.entry_price = formulas.average_entry_price(
             position.entry_price, position.quantity, fill.price, fill.quantity
         )
@@ -525,11 +532,17 @@ class TradingAccount:
             raise InvariantError(f"closing order {order.id} is active without a position")
         return position
 
+    @staticmethod
+    def _leverage_of(order: Order) -> int:
+        if order.leverage is None:
+            raise InvariantError(f"opening order {order.id} has no leverage")
+        return order.leverage
+
     def _reserve(self, order: Order, waiting: Decimal, instrument: Instrument) -> Decimal:
         if order.limit_price is None:
             raise InvariantError(f"limit order {order.id} has no price")
         return formulas.limit_order_reserve(
-            order.limit_price, waiting, self.account.leverage, instrument.maker_fee_rate
+            order.limit_price, waiting, self._leverage_of(order), instrument.maker_fee_rate
         )
 
     def _update_liquidation_price(self, position: Position, instrument: Instrument) -> None:

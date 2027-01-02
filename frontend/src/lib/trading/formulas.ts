@@ -72,11 +72,18 @@ export function liquidationPrice(
   return (isLong ? steps.ceil() : steps.floor()).mul(instrument.price_step);
 }
 
+/** Leverage of a position after another order, weighted by value. */
+export function averageLeverage(...parts: { value: Decimal; leverage: Amount }[]): Decimal {
+  const value = parts.reduce((sum, part) => sum.add(part.value), ZERO);
+  const margin = parts.reduce((sum, part) => sum.add(part.value.div(part.leverage)), ZERO);
+  return value.div(margin);
+}
+
 /** The largest quantity that a free balance can open at this price, fees included. */
 export function affordableQuantity(
   freeBalance: Amount,
   price: Amount,
-  leverage: number,
+  leverage: Amount,
   instrument: Pick<Instrument, "taker_fee_rate" | "quantity_step">,
 ): Decimal {
   const costPerCoin = new Decimal(1).div(leverage).add(instrument.taker_fee_rate).mul(price);

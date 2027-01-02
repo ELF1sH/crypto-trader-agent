@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { Decimal } from "@/lib/decimal";
 import { quantityForShare, reviewDraft, type Draft, type Situation } from "@/lib/trading/ticket";
 import { ACCOUNT, BOOK, INSTRUMENT, position } from "../samples";
 
-const OPEN: Draft = { side: "long", action: "open", type: "market", quantity: "0.1", price: "" };
+const OPEN: Draft = {
+  side: "long",
+  action: "open",
+  type: "market",
+  quantity: "0.1",
+  leverage: "20",
+  price: "",
+};
 const CLOSE: Draft = { ...OPEN, action: "close" };
 const situation = (change: Partial<Situation> = {}): Situation => ({
   account: ACCOUNT,
@@ -31,6 +39,7 @@ describe("opening", () => {
       action: "open",
       type: "market",
       quantity: "0.1",
+      leverage: 20,
     });
   });
 
@@ -44,6 +53,30 @@ describe("opening", () => {
     const book = { ...BOOK, asks: [["98000", "5"] as [string, string]] };
     const { estimate } = review({}, situation({ book, positions: [position()] }));
     expect(String(estimate!.liquidation)).toBe("94427.8");
+  });
+
+  it("matches the worked example when the added order has another leverage", () => {
+    const book = { ...BOOK, asks: [["98000", "5"] as [string, string]] };
+    const first = position({ leverage: "5", margin: "2000" });
+    const { estimate } = review({}, situation({ book, positions: [first] }));
+    expect(String(estimate!.liquidation)).toBe("86897.6");
+    expect(estimate!.notes).toEqual(["Adds to the open long at 5x. Together they have 7.95x."]);
+    const other = situation({ positions: [position({ side: "short", leverage: "5" })] });
+    expect(review({}, other).estimate!.notes).toEqual([]);
+  });
+
+  it("uses the leverage of the order for the margin", () => {
+    const { estimate, order } = review({ leverage: "5" });
+    expect(String(estimate!.margin)).toBe("2000");
+    expect(order).toMatchObject({ leverage: 5 });
+    // 10,000 of margin and 5 of fees do not fit.
+    expect(review({ leverage: "1" }).errors.quantity).toContain("does not cover");
+  });
+
+  it.each(["", "0", "21", "2.5", "-1", "1e1", "abc"])("refuses a leverage of %o", (leverage) => {
+    const { errors, estimate, order } = review({ leverage });
+    expect(errors.leverage).toBe("Enter a whole number from 1 to 20.");
+    expect([estimate, order]).toEqual([null, null]);
   });
 
   it("walks through the book and says when it is too small", () => {
@@ -97,6 +130,12 @@ describe("closing", () => {
     expect(review({ side: "short" }, holding, CLOSE).errors.order).toContain("no open short");
   });
 
+  it.each(["20", "abc", ""])("sends no leverage when %o is left in the form", (leverage) => {
+    const { order, errors } = review({ leverage }, holding, CLOSE);
+    expect(errors).toEqual({});
+    expect(order).not.toHaveProperty("leverage");
+  });
+
   it("shows the profit, and closes no more than is open", () => {
     const { estimate } = review({ quantity: "5" }, holding, CLOSE);
     expect(String(estimate!.profit)).toBe("-1");
@@ -129,14 +168,23 @@ describe("a share of what is possible", () => {
     expect(quantityForShare(CLOSE, 1, situation())).toBe("0");
   });
 
+  it("grows with the leverage, and waits for one that is allowed", () => {
+    expect(quantityForShare({ ...OPEN, leverage: "1" }, 0.5, situation())).toBe("0.049");
+    expect(quantityForShare({ ...OPEN, leverage: "10" }, 0.5, situation())).toBe("0.497");
+    expect(quantityForShare({ ...OPEN, leverage: "50" }, 0.5, situation())).toBe("0.1");
+  });
+
   it.each(["market", "limit"] as const)("always gives a %s order that fits", (type) => {
     for (const free of ["7", "60", "999.99", "10000", "123456.78"]) {
       for (const side of ["long", "short"] as const) {
-        const draft: Draft = { ...OPEN, side, type, price: type === "limit" ? "99995" : "" };
-        const where = situation({ account: { ...ACCOUNT, free_balance: free } });
-        const quantity = quantityForShare(draft, 1, where);
-        if (quantity === "0") continue;
-        expect(reviewDraft({ ...draft, quantity }, where).errors).toEqual({});
+        for (const leverage of ["1", "3", "20"]) {
+          const price = type === "limit" ? "99995" : "";
+          const draft: Draft = { ...OPEN, side, type, price, leverage };
+          const where = situation({ account: { ...ACCOUNT, free_balance: free } });
+          const quantity = quantityForShare(draft, 1, where);
+          if (new Decimal(quantity).lt("0.001")) continue;
+          expect(reviewDraft({ ...draft, quantity }, where).errors).toEqual({});
+        }
       }
     }
   });

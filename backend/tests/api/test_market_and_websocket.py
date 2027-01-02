@@ -16,7 +16,7 @@ async def test_swagger_describes_everything(exchange: Exchange) -> None:
     async with httpx.AsyncClient() as client:
         assert "swagger" in (await client.get(f"{root}/docs")).text
     found = await endpoints(exchange)
-    assert len(found) == 33
+    assert len(found) == 32
     for method, path, operation in found:
         assert operation["summary"], path
         assert operation["tags"], path
@@ -134,7 +134,7 @@ async def test_recovered_trades_are_announced(exchange: Exchange) -> None:
     account, key = await exchange.account()
     async with exchange.client(key) as client, exchange.socket(key) as socket:
         limit = {"position_side": "long", "action": "open", "type": "limit", "quantity": "0.1"}
-        body = limit | {"limit_price": "99000"}
+        body = limit | {"limit_price": "99000", "leverage": 20}
         await client.post(f"/accounts/{account}/orders", json=body)
         await kit.settle()
         await socket.subscribe(f"account:{account}")

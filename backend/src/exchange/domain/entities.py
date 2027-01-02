@@ -42,7 +42,6 @@ POSITION_STATE_CHANGES: dict[PositionStatus, frozenset[PositionStatus]] = {
 class Account:
     id: UUID
     name: str
-    leverage: int
     starting_balance: Decimal
     balance: Decimal
     created_at: datetime
@@ -68,6 +67,8 @@ class Order:
     created_at: datetime
     updated_at: datetime
     client_order_id: str | None = None
+    leverage: int | None = None
+    """Only for opening orders, and always set for them."""
     limit_price: Decimal | None = None
     trigger_price: Decimal | None = None
     status: OrderStatus = OrderStatus.PENDING
@@ -122,12 +123,13 @@ class Position:
     account_id: UUID
     instrument_id: int
     side: PositionSide
-    leverage: int
     opened_at: datetime
     changed_at: datetime
     """Time of the last fill. Outage recovery checks the position from the next minute on."""
     quantity: Decimal = ZERO
     entry_price: Decimal = ZERO
+    leverage: Decimal = Decimal(1)
+    """Average of the opening orders. The first fill replaces the starting value."""
     margin: Decimal = ZERO
     liquidation_price: Decimal = ZERO
     realized_pnl: Decimal = ZERO

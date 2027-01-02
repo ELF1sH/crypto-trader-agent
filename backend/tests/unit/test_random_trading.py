@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 from decimal import Decimal as D
+from uuid import UUID
 
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -14,6 +15,7 @@ from tests.unit.builders import BTC, NOW, levels, make_account, make_order, mark
 prices = st.integers(min_value=300_000, max_value=3_000_000).map(lambda n: str(D(n) / 10))
 quantities = st.integers(min_value=1, max_value=3_000).map(lambda n: str(D(n) / 1000))
 sides = st.sampled_from(["long", "short"])
+leverages = st.integers(1, 20)
 
 
 @st.composite
@@ -31,7 +33,7 @@ def markets(draw: st.DrawFn) -> MarketSnapshot:
 class RandomTrading(RuleBasedStateMachine):
     def __init__(self) -> None:
         super().__init__()
-        self.trading = make_account(balance="10000", leverage=20)
+        self.trading = make_account(balance="10000")
         self.clock = NOW
         self.minutes = 0
 
@@ -42,9 +44,17 @@ class RandomTrading(RuleBasedStateMachine):
         limit=prices,
         snapshot=markets(),
         action=st.sampled_from(["open", "close"]),
+        leverage=leverages,
     )
     def place(
-        self, kind: str, side: str, quantity: str, limit: str, snapshot: MarketSnapshot, action: str
+        self,
+        kind: str,
+        side: str,
+        quantity: str,
+        limit: str,
+        snapshot: MarketSnapshot,
+        action: str,
+        leverage: int,
     ) -> None:
         order = make_order(
             self.trading,
@@ -53,6 +63,7 @@ class RandomTrading(RuleBasedStateMachine):
             side=side,
             action=action,
             limit=limit if kind == "limit" else None,
+            leverage=leverage,
             at=self.clock,
         )
         self.trading.submit(order, BTC, snapshot, self.clock)
@@ -117,6 +128,18 @@ class RandomTrading(RuleBasedStateMachine):
             assert (position.quantity == 0) == (position.status is not PositionStatus.OPEN)
 
     @invariant()
+    def leverage_lies_between_that_of_the_orders(self) -> None:
+        # An order can outlive its position and open another one, so only trades know all of them.
+        changes = self.trading.changes
+        used: dict[UUID, list[int]] = {}
+        for trade in changes.trades:
+            leverage = changes.orders[trade.order_id].leverage
+            if leverage is not None:
+                used.setdefault(trade.position_id, []).append(leverage)
+        for position in changes.positions.values():
+            assert min(used[position.id]) <= position.leverage <= max(used[position.id])
+
+    @invariant()
     def reservations_belong_to_waiting_orders(self) -> None:
         assert all(o.is_active or o.reserved_margin == 0 for o in self.trading.orders)
 
@@ -125,15 +148,14 @@ RandomTrading.TestCase.settings = settings(max_examples=150, stateful_step_count
 TestRandomTrading = RandomTrading.TestCase
 
 
-@given(
-    entry=prices, exit_price=prices, quantity=quantities, side=sides, leverage=st.integers(1, 20)
-)
+@given(entry=prices, exit_price=prices, quantity=quantities, side=sides, leverage=leverages)
 @settings(max_examples=300, deadline=None)
 def test_a_position_never_loses_more_than_its_margin(
     entry: str, exit_price: str, quantity: str, side: str, leverage: int
 ) -> None:
-    trading = make_account(balance="1000000", leverage=leverage)
-    trading.submit(make_order(trading, "market", quantity, side=side), BTC, market(entry), NOW)
+    trading = make_account(balance="1000000")
+    opening = make_order(trading, "market", quantity, side=side, leverage=leverage)
+    trading.submit(opening, BTC, market(entry), NOW)
     (position,) = trading.positions
     margin, balance = position.margin, trading.account.balance
     closing = make_order(trading, "market", quantity, side=side, action="close")

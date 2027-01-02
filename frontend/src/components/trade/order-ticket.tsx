@@ -36,10 +36,13 @@ export const EMPTY_DRAFT: Draft = {
   action: "open",
   type: "market",
   quantity: "",
+  // The safest one, so nobody trades with a leverage they did not choose.
+  leverage: "1",
   price: "",
 };
 
 const SHARES = [0.1, 0.25, 0.5, 1];
+const LEVERAGES = [1, 5, 10, 20];
 const SIDES = [
   {
     value: "long",
@@ -93,6 +96,7 @@ export function OrderTicket({ account, positions, color, draft, onChange }: Prop
   // Empty fields are not called wrong before the first try.
   const quantityError = (wasTried || draft.quantity !== "") && review?.errors.quantity;
   const priceError = (wasTried || draft.price !== "") && review?.errors.price;
+  const leverageError = review?.errors.leverage;
   const priceLabel = draft.type === "limit" ? "Limit price" : "Trigger price";
 
   return (
@@ -103,11 +107,8 @@ export function OrderTicket({ account, positions, color, draft, onChange }: Prop
       className="bg-card flex flex-col gap-3 border-t-3 p-3"
       style={{ borderTopColor: color }}
     >
-      <h2 className="flex items-baseline justify-between gap-3 text-sm">
+      <h2 className="text-sm">
         <AccountName name={account.name} color={color} />
-        <span className="text-muted-foreground shrink-0 font-normal">
-          {account.leverage}x leverage
-        </span>
       </h2>
       <Choice
         label="Direction"
@@ -156,6 +157,33 @@ export function OrderTicket({ account, positions, color, draft, onChange }: Prop
             )
           }
         />
+      )}
+      {draft.action === "open" && (
+        <>
+          <NumberField
+            id={`${id}-leverage`}
+            label="Leverage"
+            unit="x"
+            value={draft.leverage}
+            error={leverageError}
+            onChange={(leverage) => onChange({ leverage })}
+          />
+          <div className="grid grid-cols-4 gap-1.5">
+            {LEVERAGES.filter((leverage) => leverage <= (instrument?.max_leverage ?? 0)).map(
+              (leverage) => (
+                <Button
+                  key={leverage}
+                  type="button"
+                  variant="secondary"
+                  size="xs"
+                  onClick={() => onChange({ leverage: String(leverage) })}
+                >
+                  {leverage}x
+                </Button>
+              ),
+            )}
+          </div>
+        </>
       )}
       <NumberField
         id={`${id}-quantity`}

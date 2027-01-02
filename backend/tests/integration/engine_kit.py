@@ -122,9 +122,9 @@ class EngineKit:
 
     # --- Accounts --------------------------------------------------------------------------
 
-    async def account(self, balance: str = "10000", leverage: int = 20) -> UUID:
+    async def account(self, balance: str = "10000") -> UUID:
         name = f"account {new_id()}"
-        return (await self.accounts.create(name, D(balance), leverage)).id
+        return (await self.accounts.create(name, D(balance))).id
 
     async def order(
         self,
@@ -136,6 +136,7 @@ class EngineKit:
         action: str = "open",
         limit: str | None = None,
         trigger: str | None = None,
+        leverage: int = 20,
         announce: bool = True,
     ) -> UUID:
         """Saves an order as the API would."""
@@ -148,6 +149,7 @@ class EngineKit:
             action=OrderAction(action),
             type=OrderType(kind),
             quantity=D(quantity),
+            leverage=leverage if action == "open" else None,
             limit_price=D(limit) if limit else None,
             trigger_price=D(trigger) if trigger else None,
             created_at=now,

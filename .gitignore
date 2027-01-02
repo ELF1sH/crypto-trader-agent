@@ -14,3 +14,6 @@ __pycache__/
 .pytest_cache/
 .hypothesis/
 .import_linter_cache/
+
+# Local learning workspace
+/learn-jokot/

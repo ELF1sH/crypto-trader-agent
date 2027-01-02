@@ -7,6 +7,7 @@ import { parseAmount } from "@/lib/decimal";
 import {
   formatCompact,
   formatDuration,
+  formatLeverage,
   formatMoney,
   formatPercent,
   formatPrice,
@@ -25,6 +26,9 @@ describe("numbers on the screen", () => {
     [formatPrice("100000"), "100,000.0"],
     [formatQuantity("0.00100000"), "0.001"],
     [formatQuantity("1200"), "1,200"],
+    [formatLeverage("20"), "20x"],
+    [formatLeverage("7.95180723"), "7.95x"],
+    [formatLeverage("7.5"), "7.5x"],
     [formatPercent("0.05"), "5.00%"],
     [formatPercent("-0.12345", { signed: true }), "−12.35%"],
     [formatCompact("6460000000"), "6.46B"],

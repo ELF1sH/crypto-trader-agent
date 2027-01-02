@@ -47,7 +47,7 @@ Tasks inside a stage are in order. Stages 3 and 4 can run at the same time.
 
 ## Stage 4. Accounts and API basics
 
-- [x] **4.1 Accounts and API keys.** Create, rename, reset, close, leverage, keys. [C1-C3, A4]
+- [x] **4.1 Accounts and API keys.** Create, rename, reset, close, keys. [C1-C3, A4]
   *Done when:* every action works through the API, and the ledger adds up after a reset.
 - [x] **4.2 Access control.** [A1]
   *Done when:* an automated test calls every account endpoint with another account's key and always gets `404`.
